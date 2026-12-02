@@ -1,0 +1,65 @@
+مشروع: Talk-to-Your-Data Analyst Agent على n8n
+================================================
+جوه الزيب:
+  sql/01-schema.sql          الجداول + الـ 3 views + audit_log
+  sql/02-seed-data.sql       بيانات تجريبية 24 شهر (ديسمبر 2024 - نوفمبر 2026)
+  sql/03-readonly-role.sql   يوزر analyst_ro للقراءة بس (اختياري ومنصوح بيه)
+  sql/04-verify.sql          فحوصات
+  workflows/1..4.json        الأربع workflows جاهزين للاستيراد
+  tests/                     خطة الاختبار + اختبار الـ Guard + مثال لـ WF3
+
+نقطة مهمة: الـ workflows دي جاهزة بـ Gemini على طول (3 نودز Gemini)، يعني مفيش خطوة تبديل OpenAI.
+
+الخطوات واحدة واحدة
+-------------------
+الخطوة 1: قاعدة البيانات
+  1. اعملي مشروع على supabase.com (احفظي الباسورد).
+  2. افتحي SQL Editor > New query.
+  3. الصقي محتوى 01-schema.sql واضغطي Run. بعدين 02-seed-data.sql (ممكن ياخد من 10 ل 40 ثانية). بعدين 03-readonly-role.sql
+     (غيري CHANGE_ME_before_running لباسورد قوي قبل ما تشغليه). وآخر حاجة 04-verify.sql.
+  4. المتوقع من 04: 900 عميل، 120 منتج، 7746 أوردر، 15492 عنصر، 0 في audit_log، والتواريخ من 2024-12-01 لـ 2026-11-30،
+     وpii_columns_in_v_customers = 0.
+     ملحوظة: إجمالي الإيراد (حوالي 52 مليون) وعدد الصفوف المكتملة (13,894) في الدليل ممكن يختلفوا شوية عندك لأن السكريبت
+     بيولّد بيانات بنفس الشكل مش نسخة طبق الأصل. مش مشكلة، المهم الأعداد والتواريخ والخصوصية.
+
+الخطوة 2: الـ Credentials في n8n (Credentials > Create)
+  - TTD Postgres: Host/Database/User/Password/Port من Supabase > Project Settings > Database. لو مش بيتصل استخدمي Session pooler. SSL شغال. اضغطي Test.
+  - TTD Postgres Read-Only: نفس الـ host والـ database، اليوزر analyst_ro وباسوردو.
+  - TTD Gemini: نوع Google Gemini(PaLM) Api، الـ API key من aistudio.google.com.
+  - TTD Slack: نوع Slack API، الـ Bot token (xoxb-...) مع صلاحيتي chat:write و app_mentions:read.
+  ماتحطيش أي key أو باسورد جوه Code node.
+
+الخطوة 3: الاستيراد (ترتيب مهم)
+  Workflows > Import from File، بالترتيب: 3 ثم 2 ثم 1 ثم 4.
+  بعد كل استيراد افتحي النودز اللي عليها علامة تحذير واختاري الـ credential بالاسم.
+
+الخطوة 4: الربط (مرتين بس، بالإيد)
+  أ. Workflow 1 > node اسمها Query Data > خانة Workflow: اختاري "2 - SQL & Guard".
+  ب. Workflow 2 > آخر node (Format Answer (WF3)) > اختاري "3 - Results & Charts".
+  لو عملتي Import تاني لأي workflow لازم تعيدي الاتنين.
+
+الخطوة 5: Slack
+  Workflow 4 > Post Digest to Slack > اختاري القناة. (Workflow 1 فيه Slack Trigger متقفل، فعّليه بس لو عاوزة تسألي من Slack.)
+
+الخطوة 6: التفعيل
+  فعّلي Workflow 1 و Workflow 4. Workflow 2 و 3 بيتنادوا من جوه فمايحتاجوش تفعيل.
+  في Workflow 1 اضغطي Open Chat.
+
+الخطوة 7: الاختبار
+  اتبعي tests/TEST-PLAN.md (15 اختبار). ابدأي بـ WF2 لوحده (Execute workflow مع question)، بعدين WF3 لوحده بملف tests/wf3-sample-input.json، بعدين الشات، بعدين WF4 بالإيد.
+  صوّري الشاشة في اختبارات 3 و12 و13 و14 و15 للتسليم.
+
+لو حاجة وقفت
+------------
+  - الـ agent بيرد من دماغه من غير SQL: رابط Query Data مش متعمل (الخطوة 4 أ).
+  - كل الأسئلة blocked: اسم موديل Gemini غلط أو الـ parser مش متوصل. الموديل: models/gemini-2.5-flash.
+  - relation "v_sales" does not exist: الـ SQL اتشغل على database تانية غير اللي في الـ credential.
+  - الشارت من غير عنوان عربي: لازم v=4 في رابط QuickChart.
+  - Referenced node is unexecuted: ماتغيريش أسامي النودز.
+  - الديجست مفيهوش أرقام: البيانات بتخلص 2026-11-30. لو الأسبوع اللي فات فاضي، غيري التواريخ في KPI Query مؤقتًا لأسبوع فيه بيانات.
+
+ملحوظات صريحة
+-------------
+  - لسه ماتجربش على n8n حقيقي ولا على Postgres حقيقي. اتجرب بس منطق الـ Code nodes (Guard و Shape و Audit و Chart و Digest) في Node، والـ Guard اتجرب على 13 حالة.
+  - ممكن يحتاج تظبيط بسيط في بارامترات بعض النودز حسب نسخة n8n عندك (Execute Workflow, Call Workflow Tool, Slack). ابعتيلي الخطأ لو ظهر.
+  - الـ system message في Workflow 1 فيه التعديل المطلوب: كل إجابة بتخلص بالـ SQL والفترة وعدد الصفوف.
