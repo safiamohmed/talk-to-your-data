@@ -4,7 +4,7 @@
     {
       "parameters": {
         "inputSource": "passthrough"
-      } ,
+      },
       "id": "4b6fc729-9908-4d02-80ec-4ea83bf0d38c",
       "name": "When Executed by Another Workflow",
       "type": "n8n-nodes-base.executeWorkflowTrigger",
