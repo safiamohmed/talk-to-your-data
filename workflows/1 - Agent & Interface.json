@@ -3,7 +3,7 @@
   "nodes": [
     {
       "parameters": {
-        "options": {}
+        "options": { }
       },
       "id": "90164d7d-a4f7-43f3-87ce-f309367b5ac4",
       "name": "Chat Trigger",
