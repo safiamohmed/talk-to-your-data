@@ -1,0 +1,248 @@
+{
+  "name": "3 - Results & Charts",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## 3 - Results & Charts\n\nمدخلاتها: نص JSON فيه نتيجة الاستعلام.\nمخرجاتها: { ok, answer, chart_url, sql, row_count }\n\n**بعد الاستيراد:** اربط Google Gemini (PaLM) API credential في Google Gemini Chat Model (Summary).",
+        "height": 220,
+        "width": 430,
+        "color": 3
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -620,
+        -300
+      ],
+      "id": "f9887bd9-1cd9-43f7-a384-3f56592f20ed",
+      "name": "Note 2fdb75"
+    },
+    {
+      "parameters": {
+        "workflowInputs": {
+          "values": [
+            {
+              "name": "result_json",
+              "type": "string"
+            }
+          ],
+          "options": {}
+        }
+      },
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        -600,
+        0
+      ],
+      "id": "07216d34-4755-4664-a898-f160fdd50351",
+      "name": "When Executed by Another Workflow"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const inp = $input.first().json || {};\nlet p = inp;\nif (typeof inp.result_json === 'string') {\n  try { p = JSON.parse(inp.result_json); }\n  catch (e) { p = { status: 'error', error: 'result_json مش JSON صالح' }; }\n} else if (inp.result_json && typeof inp.result_json === 'object') {\n  p = inp.result_json;\n}\nconst rows = Array.isArray(p.rows) ? p.rows : [];\nreturn [{ json: {\n  status: p.status || 'ok',\n  question: p.question || '',\n  sql: p.sql || '',\n  row_count: Number(p.row_count || rows.length),\n  rows,\n  columns: p.columns || (rows.length ? Object.keys(rows[0]) : []),\n  chart_type: p.chart_type || 'none',\n  x_field: p.x_field || '',\n  y_field: p.y_field || '',\n  title: p.title || '',\n  error: p.error || '',\n  guard_notes: p.guard_notes || '',\n} }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -380,
+        0
+      ],
+      "id": "5ffd36ab-47da-48fe-bca3-6f57e6c43efa",
+      "name": "Parse Input"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "e2dc920f-73bd-4ffd-b555-4b7254a140a6",
+              "leftValue": "={{ $json.status === 'ok' && Number($json.row_count) > 0 }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        -160,
+        0
+      ],
+      "id": "32049568-9dc5-4a3b-a723-18f59bce75ff",
+      "name": "Has Data?"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// ============================================================\n// WF3 - Build Chart\n// بيقرر هل الرسم مفيد، ويجهّز رابط QuickChart،\n// وبيبني الـ prompt اللي هيكتب منه الموديل الملخص.\n// ============================================================\nconst p = $input.first().json || {};\nconst rows = Array.isArray(p.rows) ? p.rows : [];\nconst num = (v) => { const n = Number(v); return Number.isFinite(n) ? n : null; };\nconst MAX_POINTS = 24;\n\nlet xField = p.x_field || '';\nlet yField = p.y_field || '';\nlet chartType = String(p.chart_type || 'none').toLowerCase();\n\nconst okPair = (x, y) =>\n  !!x && !!y && rows.length >= 2 &&\n  rows.every((r) => r[x] !== undefined) &&\n  rows.filter((r) => num(r[y]) !== null).length >= 2;\n\n// لو الموديل اختار أعمدة مش موجودة، نختار تلقائيًا\nif (!okPair(xField, yField)) {\n  const keys = rows.length ? Object.keys(rows[0]) : [];\n  const numericKeys = keys.filter((k) => rows.every((r) => num(r[k]) !== null));\n  const labelKey = keys.find((k) => !numericKeys.includes(k)) || keys[0];\n  if (labelKey && numericKeys.length) {\n    xField = labelKey;\n    yField = numericKeys[0];\n    if (chartType === 'none') chartType = 'bar';\n  }\n}\n\nlet chartUsed = false;\nlet labels = [];\nlet values = [];\n\nif (chartType !== 'none' && okPair(xField, yField)) {\n  const clean = rows.filter((r) => num(r[yField]) !== null).slice(0, MAX_POINTS);\n  if (clean.length >= 2) {\n    labels = clean.map((r) => String(r[xField]));\n    values = clean.map((r) => num(r[yField]));\n    chartUsed = true;\n  }\n}\n\nlet chartUrl = '';\nif (chartUsed) {\n  const cfg = {\n    type: chartType === 'line' ? 'line' : 'bar',\n    data: {\n      labels,\n      datasets: [{\n        label: yField,\n        data: values,\n        backgroundColor: '#73a89a',\n        borderColor: '#2f6f61',\n        borderWidth: 2,\n        fill: false,\n      }],\n    },\n    options: {\n      plugins: {\n        legend: { display: false },\n        title: { display: true, text: p.title || p.question || '', font: { size: 16 } },\n      },\n      scales: { y: { beginAtZero: true } },\n    },\n  };\n  chartUrl = 'https://quickchart.io/chart?bkg=white&w=720&h=400&v=4&c=' + encodeURIComponent(JSON.stringify(cfg));\n}\n\nconst preview = rows.slice(0, 20);\nconst prompt = `أنت محلل بيانات لمتجر إلكتروني. اكتب ملخص قصير بالأرقام دي.\n\nالسؤال: ${p.question || ''}\nالاستعلام رجّع ${rows.length} صف. الأعمدة: ${(p.columns || Object.keys(rows[0] || {})).join(', ')}\nأول ${preview.length} صف:\n${JSON.stringify(preview)}\n\nقواعد:\n- اكتب بنفس لغة السؤال (عربي مصري لو السؤال عربي، إنجليزي لو إنجليزي).\n- من 2 إلى 4 جمل قصيرة. أهم رقم أولًا، وبعده أهم مقارنة أو اتجاه.\n- ممنوع تخترع أي رقم مش موجود في البيانات فوق.\n- لو الأرقام مش كفاية للإجابة، قول كده في جملة واحدة.\n- مفيش مقدمات ولا \"بناءً على البيانات\" ولا تكرار للسؤال.\n- متكتبش كود ولا SQL.`;\n\nreturn [{\n  json: {\n    ...p,\n    chart_url: chartUrl,\n    chart_used: chartUsed,\n    chart_type: chartType,\n    x_field: xField,\n    y_field: yField,\n    prompt,\n  },\n}];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        60,
+        -140
+      ],
+      "id": "5e983842-f90a-4f65-998c-da7b2b0e18bb",
+      "name": "Build Chart"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.prompt }}",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.7,
+      "position": [
+        280,
+        -140
+      ],
+      "id": "72621b36-6945-47ac-9c88-1cd39fd2bf23",
+      "name": "Summarize"
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-2.5-flash",
+        "options": {
+          "temperature": 0.2
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        180,
+        120
+      ],
+      "id": "6baf66ff-cf78-47d1-b5f8-0a8cd893cb72",
+      "name": "Google Gemini Chat Model (Summary)"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const s = $input.first().json || {};\nconst c = $('Build Chart').first().json || {};\nconst text = String(s.text || s.output || s.response || '').trim();\nreturn [{ json: {\n  ok: true,\n  status: 'ok',\n  answer: text,\n  chart_url: c.chart_url || '',\n  chart_used: !!c.chart_used,\n  sql: c.sql || '',\n  question: c.question || '',\n  row_count: c.row_count || 0,\n  rows_preview: (c.rows || []).slice(0, 20),\n  error: '',\n} }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        500,
+        -140
+      ],
+      "id": "dbad1b38-a8e9-4067-b1e3-868011e03e62",
+      "name": "Compose Answer"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const p = $input.first().json || {};\nconst ar = /[\\u0600-\\u06FF]/.test(String(p.question || ''));\nlet answer;\n\nif (p.status === 'blocked') {\n  answer = ar\n    ? 'معلش، الاستعلام اللي اتولّد مش مسموح بالسياسة (' + (p.guard_notes || 'مخالفة قواعد الأمان') + '). جرّب تعيد صياغة السؤال أو تحدده أكتر.'\n    : 'Sorry, the generated query was blocked by the safety policy (' + (p.guard_notes || 'policy violation') + '). Try rephrasing the question.';\n} else if (p.status === 'error') {\n  answer = ar\n    ? 'حصل خطأ وأنا بنفّذ الاستعلام: ' + (p.error || 'خطأ غير معروف') + '. جرّب سؤال أبسط.'\n    : 'The query failed: ' + (p.error || 'unknown error') + '. Try a simpler question.';\n} else {\n  answer = ar\n    ? 'مفيش صفوف مطابقة للفترة أو الشروط اللي سألت عنها. جرّب توسّع الفترة الزمنية.'\n    : 'No rows matched that question. Try a wider date range.';\n}\n\nreturn [{ json: {\n  ok: false,\n  status: p.status || 'empty',\n  answer,\n  chart_url: '',\n  chart_used: false,\n  sql: p.sql || '',\n  question: p.question || '',\n  row_count: 0,\n  rows_preview: [],\n  error: p.error || '',\n} }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        60,
+        160
+      ],
+      "id": "67242e07-2d07-42b2-a3b0-e12c0defa7b1",
+      "name": "Explain Empty"
+    }
+  ],
+  "connections": {
+    "When Executed by Another Workflow": {
+      "main": [
+        [
+          {
+            "node": "Parse Input",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse Input": {
+      "main": [
+        [
+          {
+            "node": "Has Data?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has Data?": {
+      "main": [
+        [
+          {
+            "node": "Build Chart",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Explain Empty",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Chart": {
+      "main": [
+        [
+          {
+            "node": "Summarize",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model (Summary)": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Summarize",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Summarize": {
+      "main": [
+        [
+          {
+            "node": "Compose Answer",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Africa/Cairo"
+  },
+  "active": false,
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": []
+}

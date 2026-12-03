@@ -1,0 +1,334 @@
+{
+  "name": "4 - Digest & Audit",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## 4 - Digest & Audit\n\nكل يوم اثنين 8 الصبح:\nKPI + شارت 8 أسابيع + ملخص جودة التشغيل،\nوبعتهم على Telegram (الشارت صورة).\n\n**بعد الاستيراد:** اربط Postgres و Telegram credentials، وحط Chat ID في عقدتين Telegram.",
+        "height": 240,
+        "width": 430,
+        "color": 2
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -640,
+        -300
+      ],
+      "id": "d59ef544-2cad-4938-9d0c-5cd119f3d463",
+      "name": "Note 07aa2b"
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "weeks",
+              "weeksInterval": 1,
+              "triggerAtDay": [
+                1
+              ],
+              "triggerAtHour": 8,
+              "triggerAtMinute": 0
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -560,
+        0
+      ],
+      "id": "8f1ce666-933e-40cb-8acc-3d16940f83d7",
+      "name": "Schedule Trigger"
+    },
+    {
+      "parameters": {
+        "resource": "database",
+        "operation": "executeQuery",
+        "query": "select\n  to_char((date_trunc('week', current_date) - interval '7 days')::date, 'DD Mon')\n    || ' - ' ||\n  to_char((date_trunc('week', current_date) - interval '1 day')::date, 'DD Mon') as week_range,\n  (select round(sum(revenue), 2) from v_sales\n     where status = 'completed'\n       and order_day >= (date_trunc('week', current_date) - interval '7 days')::date\n       and order_day <  (date_trunc('week', current_date))::date) as revenue_last_week,\n  (select round(sum(revenue), 2) from v_sales\n     where status = 'completed'\n       and order_day >= (date_trunc('week', current_date) - interval '14 days')::date\n       and order_day <  (date_trunc('week', current_date) - interval '7 days')::date) as revenue_prev_week,\n  (select count(distinct order_id) from v_sales\n     where status = 'completed'\n       and order_day >= (date_trunc('week', current_date) - interval '7 days')::date\n       and order_day <  (date_trunc('week', current_date))::date) as orders_last_week,\n  (select round(sum(revenue) / nullif(count(distinct order_id), 0), 2) from v_sales\n     where status = 'completed'\n       and order_day >= (date_trunc('week', current_date) - interval '7 days')::date\n       and order_day <  (date_trunc('week', current_date))::date) as aov_last_week,\n  (select round(avg(wk_rev), 2) from (\n      select date_trunc('week', order_day)::date as wk, sum(revenue) as wk_rev\n      from v_sales\n      where status = 'completed'\n        and order_day >= (date_trunc('week', current_date) - interval '35 days')::date\n        and order_day <  (date_trunc('week', current_date) - interval '7 days')::date\n      group by 1) t) as revenue_4w_avg,\n  (select product_name from v_sales\n     where status = 'completed'\n       and order_day >= (date_trunc('week', current_date) - interval '7 days')::date\n       and order_day <  (date_trunc('week', current_date))::date\n     group by product_name order by sum(revenue) desc limit 1) as top_product,\n  (select city from v_sales\n     where status = 'completed'\n       and order_day >= (date_trunc('week', current_date) - interval '7 days')::date\n       and order_day <  (date_trunc('week', current_date))::date\n     group by city order by sum(revenue) desc limit 1) as top_city",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.4,
+      "position": [
+        -340,
+        0
+      ],
+      "id": "4f9aed63-446d-49ce-967a-0a715f1debb4",
+      "name": "KPI Query",
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "resource": "database",
+        "operation": "executeQuery",
+        "query": "select\n  count(*)                                    as total_questions,\n  count(*) filter (where status = 'ok')       as ok_count,\n  count(*) filter (where status = 'blocked')  as blocked_count,\n  count(*) filter (where status = 'error')    as error_count,\n  coalesce(round(avg(latency_ms) filter (where status = 'ok')), 0) as avg_latency_ms\nfrom audit_log\nwhere asked_at >= now() - interval '7 days'",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.4,
+      "position": [
+        -120,
+        0
+      ],
+      "id": "8609161e-e118-43bb-b931-d5863671429b",
+      "name": "Audit Query",
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "resource": "database",
+        "operation": "executeQuery",
+        "query": "select\n  date_trunc('week', order_day)::date                        as order_week,\n  to_char(date_trunc('week', order_day)::date, 'DD Mon')      as week_label,\n  round(sum(revenue), 2)                                      as revenue\nfrom v_sales\nwhere status = 'completed'\n  and order_day >= (date_trunc('week', current_date) - interval '56 days')::date\n  and order_day <  (date_trunc('week', current_date))::date\ngroup by 1\norder by 1",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.4,
+      "position": [
+        100,
+        0
+      ],
+      "id": "ebb27047-59c1-48ff-a5e4-b631662c999a",
+      "name": "Trend Query",
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const kpi = $('KPI Query').first().json || {};\nconst audit = $('Audit Query').first().json || {};\nconst trend = $input.all().map((i) => i.json).filter((r) => r && r.week_label);\n\nconst num = (v) => { const n = Number(v); return Number.isFinite(n) ? n : 0; };\nconst money = (v) => Math.round(num(v)).toLocaleString('en-US');\n\nconst rev = num(kpi.revenue_last_week);\nconst prev = num(kpi.revenue_prev_week);\nconst avg4 = num(kpi.revenue_4w_avg);\nconst delta = prev > 0 ? ((rev - prev) / prev) * 100 : null;\nconst deltaTxt = delta === null\n  ? 'مفيش بيانات كافية للمقارنة'\n  : (delta >= 0 ? '▲ ' : '▼ ') + Math.abs(delta).toFixed(1) + '% عن الأسبوع اللي فات';\n\nconst warn = (avg4 > 0 && rev < avg4 * 0.8)\n  ? '\\n⚠️ تنبيه: الإيراد أقل من متوسط آخر 4 أسابيع بأكتر من 20%.'\n  : '';\n\nconst cfg = {\n  type: 'line',\n  data: {\n    labels: trend.map((r) => r.week_label),\n    datasets: [{\n      label: 'revenue',\n      data: trend.map((r) => num(r.revenue)),\n      borderColor: '#2f6f61',\n      backgroundColor: '#73a89a',\n      borderWidth: 2,\n      fill: false,\n    }],\n  },\n  options: {\n    plugins: {\n      legend: { display: false },\n      title: { display: true, text: 'إيراد آخر 8 أسابيع', font: { size: 16 } },\n    },\n    scales: { y: { beginAtZero: true } },\n  },\n};\nconst chartUrl = trend.length >= 2\n  ? 'https://quickchart.io/chart?bkg=white&w=720&h=380&v=4&c=' + encodeURIComponent(JSON.stringify(cfg))\n  : '';\n\nconst digest = [\n  '📊 التقرير الأسبوعي — متجر البيانات',\n  'الأسبوع: ' + (kpi.week_range || ''),\n  '',\n  'الإيراد: ' + money(rev) + ' EGP  (' + deltaTxt + ')',\n  'الأوردرات: ' + num(kpi.orders_last_week) + '  |  متوسط الأوردر: ' + money(kpi.aov_last_week) + ' EGP',\n  'متوسط آخر 4 أسابيع: ' + money(avg4) + ' EGP',\n  'أعلى منتج: ' + (kpi.top_product || '—'),\n  'أعلى مدينة: ' + (kpi.top_city || '—'),\n  warn,\n  '',\n  '🔍 جودة التشغيل (آخر 7 أيام):',\n  num(audit.total_questions) + ' سؤال  |  ' +\n    num(audit.ok_count) + ' ناجح  |  ' +\n    num(audit.blocked_count) + ' ممنوع  |  ' +\n    num(audit.error_count) + ' خطأ  |  متوسط الرد ' +\n    Math.round(num(audit.avg_latency_ms)) + ' مللي ثانية',\n].filter((l) => l !== undefined).join('\\n');\n\nreturn [{ json: { digest_text: digest, chart_url: chartUrl, revenue: rev, delta_pct: delta } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        320,
+        0
+      ],
+      "id": "f9b95c66-3b1c-4e13-b5a6-1acd8a088e37",
+      "name": "Build Digest"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "137b6586-7d1e-4066-9322-782cf65e7e81",
+              "leftValue": "={{ $json.chart_url }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        540,
+        0
+      ],
+      "id": "0281b991-3d39-40dc-9e3e-7c1b3d0bd698",
+      "name": "Has Chart?"
+    },
+    {
+      "parameters": {
+        "url": "={{ $json.chart_url }}",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "file",
+              "outputPropertyName": "data"
+            }
+          }
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        760,
+        -100
+      ],
+      "id": "9976baa9-a5ee-4827-b2dd-be74afacf396",
+      "name": "Fetch Chart Image"
+    },
+    {
+      "parameters": {
+        "operation": "sendPhoto",
+        "chatId": "REPLACE_WITH_YOUR_CHAT_ID",
+        "binaryData": true,
+        "binaryPropertyName": "data",
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        980,
+        -100
+      ],
+      "id": "614e4017-9e8b-4cc4-9271-6921cbe0658a",
+      "name": "Send Chart Photo (Telegram)"
+    },
+    {
+      "parameters": {
+        "chatId": "REPLACE_WITH_YOUR_CHAT_ID",
+        "text": "={{ $('Build Digest').first().json.digest_text }}",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1200,
+        0
+      ],
+      "id": "14dc2608-d696-46cf-996c-321ebedcb5ec",
+      "name": "Send Report Text (Telegram)"
+    },
+    {
+      "parameters": {
+        "resource": "message",
+        "operation": "post",
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "mode": "list",
+          "value": ""
+        },
+        "text": "={{ $json.digest_text + ($json.chart_url ? '\\n' + $json.chart_url : '') }}",
+        "otherOptions": {}
+      },
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.2,
+      "disabled": true,
+      "position": [
+        760,
+        200
+      ],
+      "id": "0de427b0-be04-4e8a-801a-d4ae3b735832",
+      "name": "Post Digest to Slack (optional, disabled)"
+    }
+  ],
+  "connections": {
+    "Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "KPI Query",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "KPI Query": {
+      "main": [
+        [
+          {
+            "node": "Audit Query",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Audit Query": {
+      "main": [
+        [
+          {
+            "node": "Trend Query",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Trend Query": {
+      "main": [
+        [
+          {
+            "node": "Build Digest",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Digest": {
+      "main": [
+        [
+          {
+            "node": "Has Chart?",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Post Digest to Slack (optional, disabled)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has Chart?": {
+      "main": [
+        [
+          {
+            "node": "Fetch Chart Image",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send Report Text (Telegram)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Chart Image": {
+      "main": [
+        [
+          {
+            "node": "Send Chart Photo (Telegram)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Chart Photo (Telegram)": {
+      "main": [
+        [
+          {
+            "node": "Send Report Text (Telegram)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Africa/Cairo"
+  },
+  "active": false,
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": []
+}
