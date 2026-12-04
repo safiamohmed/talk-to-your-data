@@ -3,191 +3,115 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>كلّم بياناتك · Talk to Your Data</title>
-<meta name="description" content="اسأل بيانات المتجر بالعربي أو الإنجليزي، وشوف الأرقام والرسوم في داشبورد واحد. مشروع n8n + Supabase + Gemini.">
+<title>Talk to Your Data · كلّم بياناتك</title>
+<meta name="description" content="Ask your data in Arabic or English. اسأل بياناتك بالعربي أو الإنجليزي.">
+<meta name="theme-color" content="#08090B">
 <link rel="icon" href="assets/img/logo.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@300;400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="assets/css/styles.css">
 </head>
 <body>
+<div class="progress" id="progress"></div>
+<div class="halo" aria-hidden="true"></div><div class="gridbg" aria-hidden="true"></div>
+<div class="cursor-glow" id="glow" aria-hidden="true"></div>
 
-<div class="bg-orbs" aria-hidden="true">
-  <span class="orb orb-1"></span>
-  <span class="orb orb-2"></span>
-  <span class="orb orb-3"></span>
-</div>
-<div class="bg-grid" aria-hidden="true"></div>
-
-<header class="site-head">
+<header class="site-head" id="head">
   <a class="brand" href="#top">
     <img src="assets/img/logo.svg" alt="" width="40" height="40">
-    <span class="brand-text">
-      <b data-en="Talk to Your Data">كلّم بياناتك</b>
-      <i data-en="Ask your numbers, in Arabic">اسأل أرقامك، بالعربي</i>
-    </span>
+    <span class="brand-text"><b data-i18n="brand">كلّم بياناتك</b><i data-i18n="tag">اسأل أرقامك بالعربي</i></span>
   </a>
   <nav class="site-nav">
-    <a href="#ask" data-en="Ask">اسأل</a>
-    <a href="#dash" data-en="Dashboard">الداشبورد</a>
-    <a href="#how" data-en="How it works">إزاي بيشتغل</a>
+    <a href="#ask" data-i18n="nav_ask">اسأل</a>
+    <a href="#dash" data-i18n="nav_dash">الداشبورد</a>
+    <a href="#how" data-i18n="nav_how">إزاي بيشتغل</a>
   </nav>
-  <button id="langBtn" class="lang-btn" type="button" aria-label="Switch language">EN</button>
+  <div class="head-tools">
+    <div class="seg" role="group" aria-label="Language">
+      <button type="button" data-lang="ar" class="on">عربي</button>
+      <button type="button" data-lang="en">EN</button>
+    </div>
+    <button type="button" class="icon-btn" id="themeBtn" aria-label="Theme"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M18.7 5.3l-1.6 1.6M6.9 17.1l-1.6 1.6"/></svg></button>
+  </div>
 </header>
 
 <main id="top">
-
-  <!-- ================= HERO ================= -->
   <section class="hero">
     <div class="hero-copy">
-      <span class="pill" id="statusPill"><span class="dot"></span><span id="statusText">جاري التحقق…</span></span>
-      <h1>
-        <span data-en="Ask your data">اسأل بياناتك</span>
-        <span class="grad" data-en="like you talk.">زي ما بتتكلم.</span>
-      </h1>
-      <p class="lede" data-en="No SQL, no reports to wait for. Write your question in Arabic or English and get the number, the chart and the exact query behind it.">
-        من غير SQL ومن غير ما تستنى تقرير. اكتب سؤالك بالعربي أو الإنجليزي، وارجع بالرقم والرسم البياني والاستعلام اللي جابه.
-      </p>
+      <span class="pill" id="statusPill"><span class="dot"></span><span id="statusText">…</span></span>
+      <h1><span data-i18n="h1a">اسأل بياناتك</span><span class="grad" data-i18n="h1b">زي ما بتتكلم.</span></h1>
+      <p class="lede" data-i18n="lede">من غير SQL ومن غير ما تستنى تقرير. اكتب سؤالك بالعربي أو الإنجليزي، وارجع بالرقم والرسم البياني والاستعلام اللي جابه.</p>
       <div class="hero-cta">
-        <a class="btn btn-primary" href="#ask" data-en="Ask now">اسأل دلوقتي</a>
-        <a class="btn btn-ghost" href="#dash" data-en="See the dashboard">شوف الداشبورد</a>
+        <a class="btn btn-primary" href="#ask"><span data-i18n="cta1">اسأل دلوقتي</span><svg class="arr" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+        <a class="btn btn-ghost" href="#dash" data-i18n="cta2">شوف الداشبورد</a>
       </div>
-      <ul class="hero-strip" id="heroStrip">
-        <li><b data-num="kpi-revenue">—</b><span data-en="Revenue (EGP)">إجمالي الإيراد (جنيه)</span></li>
-        <li><b data-num="kpi-orders">—</b><span data-en="Orders">عدد الأوردرات</span></li>
-        <li><b data-num="kpi-aov">—</b><span data-en="Avg. order value">متوسط الأوردر</span></li>
+      <ul class="hero-strip">
+        <li><b data-hero="revenue">—</b><span data-i18n="k_rev">إجمالي الإيراد</span></li>
+        <li><b data-hero="orders">—</b><span data-i18n="k_ord">الأوردرات</span></li>
+        <li><b data-hero="aov">—</b><span data-i18n="k_aov">متوسط الأوردر</span></li>
       </ul>
     </div>
-
-    <div class="hero-card" aria-hidden="true">
-      <div class="mini-chat">
-        <div class="bubble q">إيه أعلى 5 منتجات مبيعًا في 2026؟</div>
-        <div class="bubble a">
-          <span class="a-line">Laptop Pro 14 تصدّر بإيراد 4.1M جنيه، وبعده Earbuds X2 وWatch S8.</span>
-          <div class="mini-bars">
-            <i style="--h:92%"></i><i style="--h:74%"></i><i style="--h:63%"></i><i style="--h:48%"></i><i style="--h:35%"></i>
-          </div>
-          <span class="a-meta">SELECT … · 5 صفوف · 2026</span>
+    <div class="hero-card">
+      <div class="float-chip fc1"><i class="dotg"></i><span data-i18n="chip_guard">الحارس: آمن</span></div>
+      <div class="float-chip fc2"><span data-i18n="chip_rows">5 صفوف</span></div>
+      <div class="mini-chat" id="miniChat">
+        <div class="mc-head"><span></span><span></span><span></span><em>talk-to-your-data</em></div>
+        <div class="bubble q" id="mcQ"></div>
+        <div class="bubble a" id="mcA">
+          <div class="typing" id="mcTyping"><i></i><i></i><i></i></div>
+          <div class="mc-body" id="mcBody"></div>
         </div>
       </div>
     </div>
   </section>
 
-  <!-- ================= ASK ================= -->
-  <section id="ask" class="section">
-    <div class="sec-head">
-      <h2 data-en="Ask anything">اسأل أي حاجة</h2>
-      <p data-en="Every answer comes with the SQL that produced it, the period it covers and the row count. If the guard blocks a question, it says so.">
-        كل إجابة بتيجي معاها الـ SQL اللي جابها، والفترة اللي بتغطيها، وعدد الصفوف. ولو السؤال ممنوع، بيقولك بصراحة.
-      </p>
-    </div>
+  <div class="marquee" aria-hidden="true"><div class="marquee-track" id="marquee"></div></div>
 
+  <section id="ask" class="section">
+    <div class="sec-head"><span class="eyebrow" data-i18n="e_ask">01 · المساعد</span><h2 data-i18n="ask_h">اسأل أي حاجة</h2><p data-i18n="ask_p">كل إجابة معاها الـ SQL اللي جابها، والفترة، وعدد الصفوف. ولو السؤال ممنوع، الحارس بيقولك بصراحة.</p></div>
     <div class="ask-wrap">
       <form id="askForm" class="ask-box" autocomplete="off">
-        <label class="sr-only" for="askInput">سؤالك</label>
-        <input id="askInput" type="text" placeholder="مثال: إيراد كل مدينة في 2026؟" data-en-ph="e.g. Revenue by city in 2026?">
-        <button class="btn btn-primary" type="submit" id="askBtn" data-en="Ask">اسأل</button>
+        <svg class="ask-ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+        <input id="askInput" type="text" maxlength="300" data-i18n-ph="ph">
+        <button class="btn btn-primary" type="submit" id="askBtn"><span data-i18n="ask_btn">اسأل</span></button>
       </form>
-
-      <div class="chips" id="chips">
-        <button type="button" class="chip">إيه أعلى 5 منتجات مبيعًا في 2026؟</button>
-        <button type="button" class="chip">إيراد كل مدينة؟</button>
-        <button type="button" class="chip">ترند المبيعات الشهري</button>
-        <button type="button" class="chip">أعلى قنوات البيع</button>
-        <button type="button" class="chip" data-en="Which segment brings the most revenue?">أنهي شريحة عملاء بتجيب أعلى إيراد؟</button>
-      </div>
-
+      <div class="chips" id="chips"></div>
       <div id="answerArea" class="answer-area" aria-live="polite"></div>
     </div>
   </section>
 
-  <!-- ================= DASHBOARD ================= -->
   <section id="dash" class="section">
-    <div class="sec-head">
-      <h2 data-en="The whole store, on one screen">المتجر كله، على شاشة واحدة</h2>
-      <p data-en="Live numbers from the same database the assistant answers from.">
-        أرقام حقيقية من نفس الداتابيز اللي المساعد بيرد منها.
-      </p>
-    </div>
-
-    <div class="filters" id="filters" role="tablist" aria-label="الفترة">
-      <button class="filter-btn active" data-period="all" type="button" data-en="All">الكل</button>
+    <div class="sec-head"><span class="eyebrow" data-i18n="e_dash">02 · الداشبورد</span><h2 data-i18n="dash_h">المتجر كله، على شاشة واحدة</h2><p data-i18n="dash_p">أرقام من نفس الداتابيز اللي المساعد بيرد منها.</p></div>
+    <div class="filters" id="filters">
+      <button class="filter-btn active" data-period="all" type="button" data-i18n="all">الكل</button>
       <button class="filter-btn" data-period="2024" type="button">2024</button>
       <button class="filter-btn" data-period="2025" type="button">2025</button>
       <button class="filter-btn" data-period="2026" type="button">2026</button>
       <span class="filters-note" id="filtersNote"></span>
     </div>
-
-    <div class="kpi-row" id="kpiRow">
-      <article class="kpi"><span class="kpi-label" data-en="Revenue">الإيراد</span><b class="kpi-value" data-kpi="revenue">—</b><span class="kpi-sub" data-en="EGP">جنيه</span></article>
-      <article class="kpi"><span class="kpi-label" data-en="Orders">الأوردرات</span><b class="kpi-value" data-kpi="orders">—</b><span class="kpi-sub" data-en="completed">مكتملة</span></article>
-      <article class="kpi"><span class="kpi-label" data-en="Avg. order">متوسط الأوردر</span><b class="kpi-value" data-kpi="aov">—</b><span class="kpi-sub" data-en="EGP">جنيه</span></article>
-      <article class="kpi"><span class="kpi-label" data-en="Customers">العملاء</span><b class="kpi-value" data-kpi="customers">—</b><span class="kpi-sub" data-en="unique buyers">عميل شرا</span></article>
-    </div>
-
-    <div class="kpi-row kpi-row-sub">
-      <article class="kpi kpi-mini"><span class="kpi-label" data-en="Gross margin">هامش الربح</span><b class="kpi-value" data-kpi="margin">—</b><span class="kpi-sub" data-en="EGP">جنيه</span></article>
-      <article class="kpi kpi-mini"><span class="kpi-label" data-en="Items sold">القطع المبيعة</span><b class="kpi-value" data-kpi="items">—</b><span class="kpi-sub" data-en="units">قطعة</span></article>
-      <article class="kpi kpi-mini"><span class="kpi-label" data-en="Best month">أقوى شهر</span><b class="kpi-value" data-kpi="bestMonth">—</b><span class="kpi-sub" data-kpi="bestMonthSub">—</span></article>
-      <article class="kpi kpi-mini"><span class="kpi-label" data-en="Avg. margin %">نسبة الهامش</span><b class="kpi-value" data-kpi="marginPct">—</b><span class="kpi-sub" data-en="of revenue">من الإيراد</span></article>
-    </div>
-
+    <div class="kpi-row" id="kpiMain"></div>
+    <div class="kpi-row kpi-row-sub" id="kpiSub"></div>
     <div class="dash-grid">
-      <article class="card span-2">
-        <header class="card-head">
-          <h3 data-en="Monthly revenue">الإيراد الشهري</h3>
-          <span class="card-note" id="trendNote">—</span>
-        </header>
-        <div class="chart chart-tall" id="chartTrend"></div>
-      </article>
-
-      <article class="card">
-        <header class="card-head"><h3 data-en="By channel">حسب قناة البيع</h3></header>
-        <div class="chart" id="chartChannels"></div>
-        <ul class="legend" id="legendChannels"></ul>
-      </article>
-
-      <article class="card">
-        <header class="card-head"><h3 data-en="By category">حسب الفئة</h3></header>
-        <div class="chart" id="chartCats"></div>
-      </article>
-
-      <article class="card">
-        <header class="card-head"><h3 data-en="Top products">أعلى المنتجات</h3></header>
-        <ol class="rank" id="rankProducts"></ol>
-      </article>
-
-      <article class="card">
-        <header class="card-head"><h3 data-en="By city">حسب المدينة</h3></header>
-        <div class="chart" id="chartCities"></div>
-      </article>
+      <article class="card c4"><header class="card-head"><h3 data-i18n="c_trend">الإيراد الشهري</h3><span class="card-note" id="trendNote"></span></header><div class="chart-line" id="chartTrend"></div></article>
+      <article class="card c2"><header class="card-head"><h3 data-i18n="c_chan">قنوات البيع</h3></header><div class="donut-wrap"><div id="chartChannels"></div><ul class="legend" id="legendChannels"></ul></div></article>
+      <article class="card c3"><header class="card-head"><h3 data-i18n="c_cat">الفئات</h3></header><ul class="bars" id="barsCats"></ul></article>
+      <article class="card c3"><header class="card-head"><h3 data-i18n="c_city">المدن</h3></header><ul class="bars" id="barsCities"></ul></article>
+      <article class="card c4"><header class="card-head"><h3 data-i18n="c_prod">أعلى المنتجات</h3></header><ol class="rank" id="rankProducts"></ol></article>
+      <article class="card c2"><header class="card-head"><h3 data-i18n="c_seg">شرائح العملاء</h3></header><div class="donut-wrap"><div id="chartSeg"></div><ul class="legend" id="legendSeg"></ul></div></article>
     </div>
   </section>
 
-  <!-- ================= HOW ================= -->
   <section id="how" class="section">
-    <div class="sec-head">
-      <h2 data-en="How it works">إزاي بيشتغل</h2>
-      <p data-en="Four n8n workflows behind one question. Every answer is logged.">
-        أربع workflows على n8n ورا سؤال واحد، وكل سؤال بيتسجل في audit log.
-      </p>
-    </div>
-    <ol class="steps">
-      <li><b>1</b><span data-en="The agent reads your question and keeps the numbers you said.">الـ Agent بيقرا سؤالك وبيحافظ على الأرقام اللي قلتها.</span></li>
-      <li><b>2</b><span data-en="It writes one SELECT and a guard blocks anything dangerous.">بيكتب SELECT واحد، وحارس بيمنع أي حاجة خطرة.</span></li>
-      <li><b>3</b><span data-en="The result comes back as a chart and a short answer.">النتيجة بترجع رسم بياني وإجابة قصيرة.</span></li>
-      <li><b>4</b><span data-en="A weekly digest and a full audit log.">ملخص أسبوعي و audit log كامل.</span></li>
-    </ol>
+    <div class="sec-head"><span class="eyebrow" data-i18n="e_how">03 · الفكرة</span><h2 data-i18n="how_h">إزاي بيشتغل</h2><p data-i18n="how_p">أربع workflows على n8n ورا سؤال واحد، وكل سؤال بيتسجل في audit log.</p></div>
+    <ol class="steps" id="steps"></ol>
+    <div class="stack" id="stack"></div>
   </section>
 </main>
 
 <footer class="site-foot">
-  <div class="foot-brand">
-    <img src="assets/img/logo.svg" alt="" width="28" height="28">
-    <span data-en="Talk to Your Data · n8n + Supabase + Gemini">كلّم بياناتك · n8n + Supabase + Gemini</span>
-  </div>
-  <span class="foot-note" id="footNote" data-en="Demo data">بيانات تجريبية</span>
+  <div class="foot-brand"><img src="assets/img/logo.svg" alt="" width="28" height="28"><span data-i18n="foot">كلّم بياناتك · n8n + Supabase + Gemini</span></div>
+  <span class="foot-note" id="footNote"></span>
 </footer>
 
 <script src="assets/js/config.js"></script>
