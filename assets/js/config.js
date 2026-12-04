@@ -4,7 +4,7 @@
    apiBase: "https://your-name.app.n8n.cloud"
 */
 window.TTD_CONFIG = {
-  apiBase: "",
+  apiBase: "https://cytotropic-siobhan-woodsy.ngrok-free.dev",
   askPath: "/webhook/ttd-ask",
   dashboardPath: "/webhook/ttd-dashboard",
   brandAr: "كلّم بياناتك",
