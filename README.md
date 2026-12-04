@@ -9,7 +9,7 @@
 ![n8n](https://img.shields.io/badge/n8n-workflows-EA4B71?logo=n8n&logoColor=white)
 ![Gemini](https://img.shields.io/badge/Google-Gemini-4285F4?logo=google&logoColor=white)
 ![Postgres](https://img.shields.io/badge/Postgres-Supabase-3ECF8E?logo=supabase&logoColor=white)
-![Slack](https://img.shields.io/badge/Slack-weekly%20digest-4A154B?logo=slack&logoColor=white)
+![Telegram](https://img.shields.io/badge/Telegram-weekly%20digest-26A5E4?logo=telegram&logoColor=white)
 ![License](https://img.shields.io/badge/license-MIT-green)
 
 ![Hero](docs/hero.png)
@@ -18,7 +18,7 @@
 
 A manager types: **"إيه أعلى 5 منتجات مبيعًا في 2026؟"**
 
-The agent writes one SQL query, a guard checks it, the query runs read-only, and the answer comes back with a chart, the SQL that produced it, the data period and the row count. Every question is logged. Every Monday a KPI digest lands in Slack.
+The agent writes one SQL query, a guard checks it, the query runs read-only, and the answer comes back with a chart, the SQL that produced it, the data period and the row count. Every question is logged. Every Monday a KPI digest lands in Telegram.
 
 ## Why this project
 
@@ -58,7 +58,7 @@ The screenshots come from the site running on its built-in demo snapshot, which 
 | 1 | Agent & Interface | Chat (+ optional Slack) | AI Agent, per-conversation memory, one tool that calls workflow 2 |
 | 2 | SQL & Guard | Called by workflow 1 | Write SQL, guard, run read-only, retry up to 3 times, write the audit row |
 | 3 | Results & Charts | Called by workflow 2 | QuickChart chart and a 2 to 4 sentence summary in the user's language |
-| 4 | Digest & Audit | Mondays 08:00 Cairo | Weekly KPIs, 8-week trend chart, run-quality line, posted to Slack |
+| 4 | Digest & Audit | Mondays 08:00 Cairo | Weekly KPIs, 8-week trend chart, run-quality line, posted to Telegram |
 | 5 | Web API | Webhooks | Powers the website: dashboard data and question answering over HTTP |
 
 ```
@@ -84,7 +84,7 @@ If the database returns an error or the guard rejects the SQL, the error goes ba
 - Follow-up questions ("ونفس الحاجة للربع اللي فات؟") through a 12-message memory window
 - Self-healing SQL with up to 3 attempts
 - Charts with Arabic titles (QuickChart, Chart.js v4)
-- Weekly Slack digest, with a warning when revenue drops more than 20% under the 4-week average
+- Weekly Telegram digest, with a warning when revenue drops more than 20% under the 4-week average
 - Website with a composed answer, ranked bars, a copyable SQL block, and a dashboard with KPIs, a monthly trend, channels, categories, cities, products and segments
 - Runs on free tiers: Gemini API free tier and Supabase free tier
 
@@ -106,10 +106,10 @@ talk-to-your-data/
 ## Quick start
 
 1. **Database.** Create a Supabase project and set up in it: the tables `customers`, `products`, `orders`, `order_items` and `audit_log`; the three views `v_sales`, `v_customers` (no name, email or phone) and `v_products`; and a read-only user `analyst_ro` that can only `SELECT` from those three views. Use a strong password for it.
-2. **Credentials in n8n** (names matter): `TTD Postgres`, `TTD Postgres Read-Only`, `TTD Gemini`, `TTD Slack`.
+2. **Credentials in n8n** (names matter): `TTD Postgres`, `TTD Postgres Read-Only`, `TTD Gemini`, `TTD Telegram` (weekly digest), and `TTD Slack` only if you use the optional Slack chat trigger in workflow 1.
 3. **Import** the workflows from `workflows/` in this order: 3, 2, 1, 4, 5.
 4. **Wire** the sub-workflow links by hand: workflow 1 `Query Data` tool picks the SQL & Guard workflow, workflow 2 `Format Answer (WF3)` picks Results & Charts, and workflow 5 `Run SQL Workflow` picks SQL & Guard. Imported workflows get new IDs, so these links must be re-picked.
-5. **Slack.** Pick the channel in workflow 4.
+5. **Telegram.** Create a bot with @BotFather, send it a message, and put the chat ID in both Telegram nodes of workflow 4.
 6. **Publish** workflows 1, 4 and 5.
 7. **Connect the website.** Put the public address of your n8n (no trailing slash) in `assets/js/config.js` as `apiBase`. Leave it empty to run the site in demo mode.
 
@@ -141,7 +141,7 @@ Sample retail data: customers, products, orders and order items across 12 cities
 
 ## Tech stack
 
-n8n, Google Gemini (model set in the n8n nodes), PostgreSQL on Supabase, QuickChart, Slack API, plain HTML/CSS/JS on GitHub Pages.
+n8n, Google Gemini (model set in the n8n nodes), PostgreSQL on Supabase, QuickChart, Telegram Bot API, plain HTML/CSS/JS on GitHub Pages.
 
 ## Security notes
 
@@ -165,6 +165,6 @@ MIT, see [LICENSE](LICENSE).
 
 - **الأمان على 3 طبقات:** views من غير بيانات شخصية، حارس بيسمح بـ SELECT واحد بس، ويوزر قراءة بس على قاعدة البيانات.
 - **كل سؤال بيتسجل** في جدول `audit_log`.
-- **كل يوم اثنين** بيتبعت ملخص KPI على Slack.
+- **كل يوم اثنين** بيتبعت ملخص KPI على Telegram.
 - **الموقع:** [safiamohmed.github.io/talk-to-your-data](https://safiamohmed.github.io/talk-to-your-data/) بالعربي والإنجليزي.
 - **خطوات التشغيل بالتفصيل:** [docs/SETUP-AR.txt](docs/SETUP-AR.txt)
