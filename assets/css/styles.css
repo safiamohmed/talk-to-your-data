@@ -290,3 +290,47 @@ html[lang="ar"] .chart-line text{font-size:11px}
 .bars .row b u{text-decoration:none;color:var(--faint);margin-inline-start:8px}
 .bars .track{height:6px;border-radius:3px}.bars .track i{border-radius:3px;opacity:.45}
 .bars li.lead .track i{opacity:1}.bars li.lead .row b{color:var(--ink)}
+
+/* hero demo loop */
+.mc-body{opacity:0;transform:none;transition:opacity .35s ease-out}
+.mc-body.show{opacity:1}.mc-body.out{opacity:0;transition:opacity .45s ease-in}
+.bubble.q{transition:opacity .45s ease-in}.bubble.q.out{opacity:0}
+.bubble.q.typing-q::after{content:"";display:inline-block;width:1.5px;height:1.05em;background:var(--acc);margin-inline-start:2px;vertical-align:-2px;animation:caret 1s steps(1) infinite}
+@keyframes caret{50%{opacity:0}}
+.mc-line,.mc-meta,.mc-sql{opacity:0;transform:translateY(4px);transition:opacity .4s ease-out,transform .4s ease-out}
+.mc-line.in,.mc-meta.in,.mc-sql.in,.done .mc-line,.done .mc-meta,.done .mc-sql{opacity:1;transform:none}
+.mc-line b{font-family:var(--mono);font-weight:500;color:var(--ink);font-size:.95em}
+.mc-rank li{opacity:0;transform:translateY(6px);transition:opacity .4s ease-out,transform .4s ease-out}
+.mc-rank li.in{opacity:1;transform:none}
+.mc-rank i::after{transition:width .9s cubic-bezier(.2,.8,.2,1)}
+.mc-sql{margin-top:9px;padding:7px 10px;border:1px solid var(--line);border-radius:6px;background:var(--card2);font-family:var(--mono);font-size:10.5px;color:var(--muted);direction:ltr;text-align:left;min-height:2.9em;line-height:1.45;word-break:break-word}
+.mc-sql span::before{content:"› ";color:var(--acc)}
+.bubble.a{min-height:272px}
+.float-chip .dotg{transition:background .3s,box-shadow .3s;background:var(--faint);box-shadow:none}
+.float-chip .dotg.ok{background:#4ADE9A}
+@media (prefers-reduced-motion:reduce){.mc-body,.mc-line,.mc-meta,.mc-sql,.mc-rank li{transition:none}}
+
+/* hero illustration */
+.hv{padding:14px 14px 18px;transition:opacity .7s ease-in;direction:ltr}
+.hv svg{display:block;width:100%;height:auto}
+.hv .hg{stroke:var(--c-grid);stroke-width:1;shape-rendering:crispEdges}
+.hv .ht{fill:var(--faint);font-family:var(--mono);font-size:9.5px}
+.hv .bar{fill:var(--acc);fill-opacity:.2;stroke:var(--acc);stroke-opacity:.55;stroke-width:1;transform-box:fill-box;transform-origin:50% 100%;transform:scaleY(0)}
+.hv .bar.last{fill-opacity:.38;stroke-opacity:.9}
+.hv .hl{fill:none;stroke:var(--acc);stroke-width:2;stroke-linecap:round;stroke-dasharray:1;stroke-dashoffset:1}
+.hv .nd{fill:var(--bg);stroke:var(--acc);stroke-width:2;opacity:0}
+.hv .pd{fill:var(--acc);opacity:0}.hv .pr{fill:none;stroke:var(--acc);stroke-width:1.5;opacity:0;transform-box:fill-box;transform-origin:center}
+.hv .pc{opacity:0}.hv .pc rect{fill:var(--card2);stroke:var(--line2)}.hv .pc text{fill:var(--ink);font-family:var(--mono);font-size:12px}
+.hv.run .bar{animation:hvrise .9s cubic-bezier(.2,.8,.2,1) var(--d) forwards}
+.hv.run .hl{animation:hvdraw 2.4s cubic-bezier(.45,0,.2,1) 1.2s forwards}
+.hv.run .nd{animation:hvfade .5s ease-out var(--d) forwards}
+.hv.run .pd{animation:hvfade .5s ease-out 3.5s forwards}
+.hv.run .pr{animation:hvring 2.2s ease-out 3.6s 2}
+.hv.run .pc{animation:hvfade .6s ease-out 3.9s forwards}
+.hv.fade{opacity:0}
+.hv.still .bar{transform:none}.hv.still .hl{stroke-dashoffset:0}.hv.still .nd,.hv.still .pd,.hv.still .pc{opacity:1}
+@keyframes hvrise{to{transform:scaleY(1)}}
+@keyframes hvdraw{to{stroke-dashoffset:0}}
+@keyframes hvfade{to{opacity:1}}
+@keyframes hvring{0%{opacity:.7;transform:scale(1)}100%{opacity:0;transform:scale(3.4)}}
+.fc2{display:none}
