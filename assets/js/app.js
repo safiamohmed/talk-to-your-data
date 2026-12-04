@@ -1,585 +1,493 @@
-/* ============ كلّم بياناتك — app.js ============ */
+/* Talk to Your Data · v3 (bilingual AR/EN) */
 (function () {
   "use strict";
-
   var CFG = window.TTD_CONFIG || {};
   var DEMO = window.TTD_DEMO || { periods: {}, monthly: [] };
   var LIVE = !!(CFG.apiBase && CFG.apiBase.trim());
-  var COLORS = ["#F5B942", "#5BE6B4", "#7C9BFF", "#C08BFF", "#FF8FA3", "#6FD3FF"];
-  var state = { period: "all", lang: "ar", data: null };
+  var PALETTES = { light: ["#4B57E6", "#14966B", "#8250E0", "#1E8DBF", "#C27A12", "#D2436A"], dark: ["#7B88FF", "#4ADE9A", "#B28CFF", "#5EC8F2", "#F0B35A", "#F27D9B"] };
+  var COLORS = PALETTES.dark;
+  var RM = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  var store = { get: function (k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: function (k, v) { try { localStorage.setItem(k, v); } catch (e) {} } };
+  var state = { period: "all", lang: store.get("ttd_lang") || "ar", theme: store.get("ttd_theme") || "dark", data: null, status: "demo", last: null };
+
+  /* ---------- dictionary ---------- */
+  var I18N = {
+    ar: {
+      brand: "كلّم بياناتك", tag: "اسأل أرقامك بالعربي", nav_ask: "اسأل", nav_dash: "الداشبورد", nav_how: "إزاي بيشتغل",
+      h1a: "اسأل بياناتك", h1b: "زي ما بتتكلم.",
+      lede: "من غير SQL ومن غير ما تستنى تقرير. اكتب سؤالك بالعربي أو الإنجليزي، وارجع بالرقم والرسم البياني والاستعلام اللي جابه.",
+      cta1: "اسأل دلوقتي", cta2: "شوف الداشبورد", k_rev: "إجمالي الإيراد", k_ord: "الأوردرات", k_aov: "متوسط الأوردر",
+      chip_guard: "الحارس: آمن", chip_rows: "5 صفوف",
+      e_ask: "01 · المساعد", ask_h: "اسأل أي حاجة", ask_p: "كل إجابة معاها الـ SQL اللي جابها، والفترة، وعدد الصفوف. ولو السؤال ممنوع، الحارس بيقولك بصراحة.",
+      ph: "مثال: إيراد كل مدينة في 2026؟", ask_btn: "اسأل",
+      e_dash: "02 · الداشبورد", dash_h: "المتجر كله، على شاشة واحدة", dash_p: "أرقام من نفس الداتابيز اللي المساعد بيرد منها.",
+      all: "الكل", all_period: "كل الفترة", year: "سنة ",
+      c_trend: "الإيراد الشهري", c_chan: "قنوات البيع", c_cat: "الفئات", c_prod: "أعلى المنتجات", c_city: "المدن", c_seg: "شرائح العملاء",
+      kl_rev: "الإيراد", kl_ord: "الأوردرات", kl_aov: "متوسط الأوردر", kl_cus: "العملاء", kl_mar: "هامش الربح", kl_itm: "القطع المبيعة", kl_best: "أقوى شهر", kl_pct: "نسبة الهامش",
+      egp: "جنيه", completed: "مكتملة", buyers: "عميل شرا", units: "قطعة", of_rev: "من الإيراد",
+      e_how: "03 · الفكرة", how_h: "إزاي بيشتغل", how_p: "أربع workflows على n8n ورا سؤال واحد، وكل سؤال بيتسجل في audit log.",
+      s1h: "الـ Agent", s1: "بيقرا سؤالك وبيحافظ على السنة والرقم اللي قلتهم.",
+      s2h: "الحارس", s2: "بيكتب SELECT واحد، وحارس بيمنع أي حاجة خطرة أو بيانات شخصية.",
+      s3h: "النتيجة", s3: "بترجع جدول ورسم بياني وإجابة قصيرة.",
+      s4h: "الملخص", s4: "ملخص أسبوعي على Slack و audit log كامل.",
+      foot: "كلّم بياناتك · n8n + Supabase + Gemini", live_data: "بيانات مباشرة", demo_data: "بيانات تجريبية",
+      st_live: "متصل بالـ API", st_demo: "وضع العرض · بيانات تجريبية", st_err: "الـ API مش متاح دلوقتي",
+      empty_ans: "اكتب سؤالك فوق أو دوس على اقتراح، وهتلاقي الإجابة والرسم والـ SQL هنا.",
+      copy: "نسخ", copied: "اتنسخ ✓", rows: "صفوف", demo_note: "وضع العرض: دي إجابة تجريبية من لقطة بيانات جاهزة. لما الـ API يتوصل، الإجابة هتيجي من الداتابيز الحقيقية.",
+      fallback_note: "الـ API مردش، فده رد تجريبي.", no_ans: "مفيش إجابة نصية، بس الأرقام تحت.",
+      q_mini: "إيه أعلى 5 منتجات مبيعًا في 2026؟", chart_alt: "رسم بياني",
+      sug: ["إيه أعلى 5 منتجات مبيعًا في 2026؟", "إيراد كل مدينة؟", "ترند المبيعات الشهري", "أعلى قنوات البيع", "أنهي شريحة عملاء بتجيب أعلى إيراد؟", "إيراد كل فئة في 2025؟"],
+      // composer
+      c_top: "أعلى", c_result: "النتيجة", c_for: "في", c_by: "بـ", c_then: "بعدها", c_and: "ثم", c_more: "وفي {n} نتايج تانية",
+      c_one: "{label}: {v}", c_empty: "مفيش بيانات مطابقة للسؤال ده{p}. جرّب تغير الفترة أو توضح السؤال أكتر.",
+      c_blocked: "السؤال ده اتمنع عشان الحارس بيحمي بيانات العملاء الشخصية وبيسمح بالقراءة بس. جرّب تسأل عن أرقام مجمّعة زي المبيعات أو المنتجات أو المدن.",
+      c_error: "معرفتش أجهّز إجابة للسؤال ده دلوقتي. جرّب تعيد صياغته أو تحدد الفترة.",
+      c_move: "{m} بيتحرك من {a} في {la} إلى {b} في {lb}، وأعلى قيمة {mx} في {lm}.",
+      c_total: "إجمالي {m}: {v}{p}.", c_period: " ({p})",
+      cols: { product_name: "المنتجات", name: "الأسماء", city: "المدن", category: "الفئات", channel: "القنوات", segment: "الشرائح", country: "الدول", order_month: "الشهور", order_year: "السنين", revenue: "الإيراد", total_revenue: "الإيراد", margin: "هامش الربح", orders: "الأوردرات", quantity: "الكمية", units: "الكمية", customers: "العملاء", aov: "متوسط الأوردر" }
+    },
+    en: {
+      brand: "Talk to Your Data", tag: "Ask your numbers, in plain words", nav_ask: "Ask", nav_dash: "Dashboard", nav_how: "How it works",
+      h1a: "Ask your data", h1b: "like you talk.",
+      lede: "No SQL, no waiting for a report. Write your question in Arabic or English and get the number, the chart and the exact query behind it.",
+      cta1: "Ask now", cta2: "See the dashboard", k_rev: "Total revenue", k_ord: "Orders", k_aov: "Avg. order value",
+      chip_guard: "Guard: safe", chip_rows: "5 rows",
+      e_ask: "01 · THE ASSISTANT", ask_h: "Ask anything", ask_p: "Every answer comes with the SQL that produced it, the period it covers and the row count. If the guard blocks a question, it says so.",
+      ph: "e.g. Revenue by city in 2026?", ask_btn: "Ask",
+      e_dash: "02 · THE DASHBOARD", dash_h: "The whole store on one screen", dash_p: "Numbers from the same database the assistant answers from.",
+      all: "All", all_period: "Full period", year: "Year ",
+      c_trend: "Monthly revenue", c_chan: "Sales channels", c_cat: "Categories", c_prod: "Top products", c_city: "Cities", c_seg: "Customer segments",
+      kl_rev: "Revenue", kl_ord: "Orders", kl_aov: "Avg. order", kl_cus: "Customers", kl_mar: "Gross margin", kl_itm: "Items sold", kl_best: "Best month", kl_pct: "Margin %",
+      egp: "EGP", completed: "completed", buyers: "unique buyers", units: "units", of_rev: "of revenue",
+      e_how: "03 · THE IDEA", how_h: "How it works", how_p: "Four n8n workflows behind one question. Every question is logged in an audit log.",
+      s1h: "The agent", s1: "Reads your question and keeps the year and the number you asked for.",
+      s2h: "The guard", s2: "Writes one SELECT. A guard blocks anything dangerous or personal.",
+      s3h: "The result", s3: "Comes back as a table, a chart and a short answer.",
+      s4h: "The digest", s4: "A weekly Slack summary and a complete audit log.",
+      foot: "Talk to Your Data · n8n + Supabase + Gemini", live_data: "Live data", demo_data: "Demo data",
+      st_live: "Connected to the API", st_demo: "Demo mode · sample data", st_err: "API unavailable right now",
+      empty_ans: "Type a question above or tap a suggestion. The answer, chart and SQL will show up here.",
+      copy: "Copy", copied: "Copied ✓", rows: "rows", demo_note: "Demo mode: this is a sample answer from a built-in snapshot. Once the API is connected, answers come from the real database.",
+      fallback_note: "The API did not respond, so this is a sample answer.", no_ans: "No text answer came back, only the numbers below.",
+      q_mini: "What are the top 5 products by sales in 2026?", chart_alt: "chart",
+      sug: ["What are the top 5 products by sales in 2026?", "Revenue by city?", "Monthly sales trend", "Top sales channels", "Which customer segment brings the most revenue?", "Revenue by category in 2025?"],
+      c_top: "Top", c_result: "Result", c_for: "in", c_by: "with", c_then: "then", c_and: "then", c_more: "and {n} more",
+      c_one: "{label}: {v}", c_empty: "No data matched this question{p}. Try another period or make the question more specific.",
+      c_blocked: "This question was blocked. The guard protects customers' personal data and only allows read-only queries. Try asking for aggregated numbers like sales, products or cities.",
+      c_error: "I could not build an answer for that right now. Try rephrasing it or naming a period.",
+      c_move: "{m} moves from {a} in {la} to {b} in {lb}, peaking at {mx} in {lm}.",
+      c_total: "Total {m}: {v}{p}.", c_period: " ({p})",
+      cols: { product_name: "products", name: "names", city: "cities", category: "categories", channel: "channels", segment: "segments", country: "countries", order_month: "months", order_year: "years", revenue: "revenue", total_revenue: "revenue", margin: "margin", orders: "orders", quantity: "quantity", units: "quantity", customers: "customers", aov: "average order value" }
+    }
+  };
+  var NAMES = {
+    cities: { Cairo: "القاهرة", Giza: "الجيزة", Alexandria: "الإسكندرية", Mansoura: "المنصورة", Tanta: "طنطا", Aswan: "أسوان", Luxor: "الأقصر", "Port Said": "بورسعيد", Suez: "السويس", Ismailia: "الإسماعيلية" },
+    cats: { Electronics: "إلكترونيات", Sports: "رياضة", "Home & Kitchen": "المنزل والمطبخ", Fashion: "أزياء", Beauty: "جمال", Toys: "ألعاب" },
+    chans: { web: ["الموقع", "Website"], mobile_app: ["تطبيق الموبايل", "Mobile app"], marketplace: ["ماركت بليس", "Marketplace"], store: ["المتاجر", "Stores"] },
+    segs: { Consumer: "أفراد", SMB: "شركات صغيرة", Enterprise: "شركات كبرى" },
+    prods: { "Laptop Pro 14": "لابتوب برو 14", "Wireless Earbuds X2": "سماعات لاسلكية X2", "Smart Watch S8": "ساعة ذكية S8", "Running Shoes Air": "حذاء جري Air", "Blender Max 900": "خلاط ماكس 900", "Coffee Maker Duo": "ماكينة قهوة Duo", "Yoga Mat Pro": "سجادة يوجا برو", "Winter Jacket": "جاكيت شتوي", "Face Serum Glow": "سيروم الوجه Glow", "Board Game Night": "لعبة ليلة الألعاب" }
+  };
+  var MONTHS = { ar: ["يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو", "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر"], en: ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"] };
 
   /* ---------- helpers ---------- */
   function $(s, r) { return (r || document).querySelector(s); }
   function $$(s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); }
-  function nf(n) {
-    if (n === null || n === undefined || isNaN(n)) return "—";
-    return Number(n).toLocaleString("en-US", { maximumFractionDigits: 0 });
-  }
+  function T(k) { var v = I18N[state.lang][k]; return v === undefined ? (I18N.ar[k] || k) : v; }
+  function fmt(s, o) { return String(s).replace(/\{(\w+)\}/g, function (_, k) { return o[k] === undefined ? "" : o[k]; }); }
+  function nf(n) { n = Number(n); return isNaN(n) ? "—" : n.toLocaleString("en-US", { maximumFractionDigits: 0 }); }
   function compact(n) {
-    n = Number(n) || 0;
-    if (Math.abs(n) >= 1e9) return (n / 1e9).toFixed(2).replace(/\.?0+$/, "") + "B";
-    if (Math.abs(n) >= 1e6) return (n / 1e6).toFixed(1).replace(/\.0$/, "") + "M";
-    if (Math.abs(n) >= 1e3) return (n / 1e3).toFixed(1).replace(/\.0$/, "") + "K";
+    n = Number(n) || 0; var a = Math.abs(n);
+    if (a >= 1e9) return (n / 1e9).toFixed(2).replace(/\.?0+$/, "") + "B";
+    if (a >= 1e6) return (n / 1e6).toFixed(1).replace(/\.0$/, "") + "M";
+    if (a >= 1e3) return (n / 1e3).toFixed(1).replace(/\.0$/, "") + "K";
     return nf(n);
   }
-  function esc(s) {
-    return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
-      return ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c];
-    });
+  function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+  function svgEl(tag, a) { var e = document.createElementNS("http://www.w3.org/2000/svg", tag); for (var k in a) if (a[k] != null) e.setAttribute(k, a[k]); return e; }
+  function hasAr(s) { return /[\u0600-\u06FF]/.test(String(s || "")); }
+  function monthLabel(m) { var p = String(m).split("-"); if (p.length < 2 || isNaN(p[1])) return String(m); return MONTHS[state.lang][parseInt(p[1], 10) - 1] + " " + p[0]; }
+  function monthShort(m) { var p = String(m).split("-"); if (p.length < 2 || isNaN(p[1])) return String(m); var n = MONTHS[state.lang][parseInt(p[1], 10) - 1]; return state.lang === "ar" ? n : n; }
+  function nameOf(kind, n) {
+    if (state.lang === "en") return kind === "chans" ? (NAMES.chans[n] ? NAMES.chans[n][1] : n) : n;
+    if (kind === "chans") return NAMES.chans[n] ? NAMES.chans[n][0] : n;
+    var m = NAMES[kind]; return (m && m[n]) || n;
   }
-  function svgEl(tag, attrs) {
-    var el = document.createElementNS("http://www.w3.org/2000/svg", tag);
-    for (var k in attrs) if (attrs[k] !== undefined && attrs[k] !== null) el.setAttribute(k, attrs[k]);
-    return el;
-  }
-  var MONTHS = ["يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو", "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر"];
-  function monthLabel(m) {
-    var p = String(m).split("-");
-    if (p.length < 2) return String(m);
-    return MONTHS[parseInt(p[1], 10) - 1] + " " + p[0].slice(2);
-  }
-  function ensureDefs() {
-    if ($("#ttd-defs")) return;
-    var d = svgEl("svg", { width: 0, height: 0, id: "ttd-defs", style: "position:absolute" });
-    d.innerHTML =
-      "<defs>" +
-      '<linearGradient id="barGrad" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFD97A"/><stop offset="1" stop-color="#E08A1E"/></linearGradient>' +
-      '<linearGradient id="areaGrad" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#F5B942" stop-opacity=".55"/><stop offset="1" stop-color="#F5B942" stop-opacity="0"/></linearGradient>' +
-      "</defs>";
-    document.body.appendChild(d);
-  }
-
-  var RM = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   function easeOut(p) { return 1 - Math.pow(1 - p, 3); }
   function tween(dur, step) {
     if (RM) { step(1); return; }
     var t0 = performance.now();
-    function frame(t) {
-      var p = Math.min(1, (t - t0) / dur);
-      step(easeOut(p));
-      if (p < 1) requestAnimationFrame(frame);
+    (function f(t) { var p = Math.min(1, (t - t0) / dur); step(easeOut(p)); if (p < 1) requestAnimationFrame(f); })(t0);
+  }
+  function countUp(el, to, dur, fn) { if (!el) return; fn = fn || nf; tween(dur || 900, function (p) { el.textContent = fn(to * p); }); }
+  function ensureDefs() {
+    if ($("#ttd-defs")) return;
+    var d = svgEl("svg", { width: 0, height: 0, id: "ttd-defs", style: "position:absolute" });
+    d.innerHTML = '<defs><linearGradient id="areaGrad" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="' + COLORS[0] + '" stop-opacity=".28"/><stop offset="1" stop-color="' + COLORS[0] + '" stop-opacity="0"/></linearGradient></defs>';
+    document.body.appendChild(d);
+  }
+
+  /* ---------- static i18n ---------- */
+  function applyLang() {
+    var en = state.lang === "en";
+    document.documentElement.lang = state.lang; document.documentElement.dir = en ? "ltr" : "rtl";
+    $$("[data-i18n]").forEach(function (el) { el.textContent = T(el.getAttribute("data-i18n")); });
+    $$("[data-i18n-ph]").forEach(function (el) { el.setAttribute("placeholder", T(el.getAttribute("data-i18n-ph"))); });
+    $$(".seg button").forEach(function (b) { b.classList.toggle("on", b.getAttribute("data-lang") === state.lang); });
+    $("#chips").innerHTML = T("sug").map(function (s) { return '<button type="button" class="chip">' + esc(s) + "</button>"; }).join("");
+    $$("#chips .chip").forEach(function (b) { b.addEventListener("click", function () { $("#askInput").value = b.textContent; ask(b.textContent); }); });
+    var mq = T("sug").concat(T("sug")).map(function (s) { return "<span>" + esc(s) + "</span>"; }).join("");
+    $("#marquee").innerHTML = mq + mq;
+    $("#steps").innerHTML = [1, 2, 3, 4].map(function (i) { return "<li><b>" + i + "</b><h4>" + T("s" + i + "h") + "</h4>" + T("s" + i) + "</li>"; }).join("");
+    $("#stack").innerHTML = ["n8n", "Supabase · Postgres", "Gemini", "Slack", "QuickChart"].map(function (s) { return "<span>" + s + "</span>"; }).join("");
+    setStatus(state.status);
+    document.title = en ? "Talk to Your Data" : "كلّم بياناتك · Talk to Your Data";
+    if (state.data) paint(state.data, true);
+    if (state.last) renderAnswer(state.last.d, state.last.q, state.last.demo, state.last.fb);
+    else emptyAnswer();
+    heroChat();
+  }
+  function setStatus(kind) {
+    state.status = kind;
+    var pill = $("#statusPill"), txt = $("#statusText");
+    pill.classList.remove("warn", "err");
+    if (kind === "live") txt.textContent = T("st_live");
+    else if (kind === "demo") { pill.classList.add("warn"); txt.textContent = T("st_demo"); }
+    else { pill.classList.add("err"); txt.textContent = T("st_err"); }
+    var foot = $("#footNote"); if (foot) foot.textContent = kind === "live" ? T("live_data") : T("demo_data");
+  }
+
+  /* ---------- hero mini chat ---------- */
+  var heroTimer;
+  function heroChat() {
+    clearTimeout(heroTimer);
+    var q = $("#mcQ"), typing = $("#mcTyping"), body = $("#mcBody");
+    var D = demoSlice("2026");
+    var P = (D.products || []).slice(0, 5);
+    var names = P.map(function (p) { return nameOf("prods", p.name); });
+    var line = state.lang === "en"
+      ? names[0] + " leads with " + compact(P[0].revenue) + " EGP, followed by " + names[1] + " and " + names[2] + "."
+      : names[0] + " في المقدمة بإيراد " + compact(P[0].revenue) + " جنيه، وبعده " + names[1] + " و" + names[2] + ".";
+    var meta = "SELECT … · 5 " + T("rows") + " · 2026";
+    var text = T("q_mini");
+    body.classList.remove("show"); typing.style.display = "flex"; body.innerHTML = ""; q.textContent = "";
+    var i = 0;
+    function typeQ() {
+      if (RM) { q.textContent = text; showA(); return; }
+      q.textContent = text.slice(0, ++i);
+      if (i < text.length) heroTimer = setTimeout(typeQ, 32); else heroTimer = setTimeout(showA, 700);
     }
-    requestAnimationFrame(frame);
+    function showA() {
+      typing.style.display = "none";
+      var max = P[0].revenue;
+      var top = P.slice(0, 4);
+      body.innerHTML = '<div class="mc-line">' + esc(line) + '</div><ol class="mc-rank">' + top.map(function (it, k) { return '<li><span class="n">0' + (k + 1) + '</span><span class="nm">' + esc(names[k]) + '</span><b>' + compact(it.revenue) + '</b><i style="--w:0%"></i></li>'; }).join("") + '</ol><div class="mc-meta">' + meta + "</div>";
+      body.classList.add("show");
+      var bars = $$(".mc-rank li i", body);
+      requestAnimationFrame(function () { bars.forEach(function (b, k) { setTimeout(function () { b.style.setProperty("--w", Math.round(top[k].revenue / max * 100) + "%"); }, k * 90); }); });
+    }
+    typeQ();
   }
-  function countUp(el, to, dur) {
-    if (!el) return;
-    var from = 0;
-    tween(dur || 900, function (p) { el.textContent = nf(from + (to - from) * p); });
-  }
-  function boxW(box, fallback) { return Math.max(300, Math.round(box.clientWidth || fallback)); }
 
   /* ---------- charts ---------- */
-  function emptyBox(box, msg) {
-    box.innerHTML = '<svg viewBox="0 0 660 120"><text class="empty" x="330" y="60" text-anchor="middle">' + esc(msg || "مفيش بيانات") + "</text></svg>";
+  function emptyBox(box) { box.innerHTML = '<div class="note" style="text-align:center">—</div>'; }
+  var CH = { sw: 2, grid: 4, donutSw: 22, donutGap: 5 };
+  function smoothPath(pts) {
+    var n = pts.length; if (n < 3) return pts.map(function (p, i) { return (i ? "L" : "M") + p[0].toFixed(1) + " " + p[1].toFixed(1); }).join(" ");
+    var dx = [], m = [], t = [], k;
+    for (k = 0; k < n - 1; k++) { dx[k] = pts[k + 1][0] - pts[k][0]; m[k] = (pts[k + 1][1] - pts[k][1]) / dx[k]; }
+    t[0] = m[0]; t[n - 1] = m[n - 2];
+    for (k = 1; k < n - 1; k++) t[k] = (m[k - 1] * m[k] <= 0) ? 0 : (m[k - 1] + m[k]) / 2;
+    for (k = 0; k < n - 1; k++) { if (m[k] === 0) { t[k] = 0; t[k + 1] = 0; } else { var a1 = t[k] / m[k], b1 = t[k + 1] / m[k], h = Math.sqrt(a1 * a1 + b1 * b1); if (h > 3) { t[k] = 3 * a1 / h * m[k]; t[k + 1] = 3 * b1 / h * m[k]; } } }
+    var d = "M" + pts[0][0].toFixed(1) + " " + pts[0][1].toFixed(1);
+    for (k = 0; k < n - 1; k++) { var x1 = pts[k][0] + dx[k] / 3, y1 = pts[k][1] + t[k] * dx[k] / 3, x2 = pts[k + 1][0] - dx[k] / 3, y2 = pts[k + 1][1] - t[k + 1] * dx[k] / 3; d += " C" + x1.toFixed(1) + " " + y1.toFixed(1) + " " + x2.toFixed(1) + " " + y2.toFixed(1) + " " + pts[k + 1][0].toFixed(1) + " " + pts[k + 1][1].toFixed(1); }
+    return d;
   }
-
+  function niceMax(v) { var e = Math.pow(10, Math.floor(Math.log(v) / Math.LN10)), f = v / e, n = f <= 1 ? 1 : f <= 2 ? 2 : f <= 2.5 ? 2.5 : f <= 4 ? 4 : f <= 5 ? 5 : 10; return n * e; }
   function lineChart(box, rows) {
     box.innerHTML = "";
     if (!rows || !rows.length) return emptyBox(box);
-    var W = boxW(box, 680), H = 270, P = { t: 18, r: 12, b: 30, l: 48 };
-    var svg = svgEl("svg", { viewBox: "0 0 " + W + " " + H, role: "img", "aria-label": "الإيراد الشهري" });
+    var W = Math.max(300, Math.round(box.clientWidth || 700)), H = W < 480 ? 230 : (W < 700 ? 290 : 350), P = { t: 14, r: 16, b: 44, l: W < 480 ? 40 : 48 };
+    var svg = svgEl("svg", { viewBox: "0 0 " + W + " " + H, role: "img" });
     var vals = rows.map(function (r) { return +r.revenue || 0; });
-    var max = Math.max.apply(null, vals) * 1.14, min = 0;
-    var iw = W - P.l - P.r, ih = H - P.t - P.b;
-    var X = function (i) { return P.l + (rows.length === 1 ? iw / 2 : (i * iw) / (rows.length - 1)); };
-    var Y = function (v) { return P.t + ih - ((v - min) / (max - min)) * ih; };
-
-    for (var g = 0; g <= 3; g++) {
-      var yv = min + ((max - min) * g) / 3, y = Y(yv);
-      svg.appendChild(svgEl("line", { x1: P.l, y1: y, x2: W - P.r, y2: y, class: "grid-line" }));
-      var t = svgEl("text", { x: P.l - 8, y: y + 3.5, "text-anchor": "end" });
-      t.textContent = compact(yv);
-      svg.appendChild(t);
+    var max = niceMax(Math.max.apply(null, vals) * 1.05) || 1, iw = W - P.l - P.r, ih = H - P.t - P.b;
+    var X = function (i) { return P.l + (rows.length === 1 ? iw / 2 : i * iw / (rows.length - 1)); };
+    var Y = function (v) { return P.t + ih - v / max * ih; };
+    for (var g = 0; g <= CH.grid; g++) {
+      var y = Math.round(Y(max * g / CH.grid)) + .5;
+      svg.appendChild(svgEl("line", { x1: P.l, y1: y, x2: W - P.r, y2: y, class: g === 0 ? "grid-line base" : "grid-line" }));
+      var t = svgEl("text", { x: P.l - 10, y: y, "text-anchor": "end", "dominant-baseline": "middle", class: "ylab" }); t.textContent = g ? compact(max * g / CH.grid) : "0"; svg.appendChild(t);
     }
-
     var pts = rows.map(function (r, i) { return [X(i), Y(+r.revenue || 0)]; });
-    var dLine = pts.map(function (p, i) { return (i ? "L" : "M") + p[0].toFixed(1) + " " + p[1].toFixed(1); }).join(" ");
-    svg.appendChild(svgEl("path", {
-      d: dLine + " L" + pts[pts.length - 1][0].toFixed(1) + " " + (P.t + ih) + " L" + pts[0][0].toFixed(1) + " " + (P.t + ih) + " Z",
-      class: "area-path"
-    }));
-    var line = svgEl("path", { d: dLine, class: "line-path" });
-    svg.appendChild(line);
-
-    pts.forEach(function (p, i) {
-      var c = svgEl("circle", { cx: p[0], cy: p[1], r: 0, class: "dot" });
-      var ti = svgEl("title");
-      ti.textContent = monthLabel(rows[i].month) + " · " + nf(rows[i].revenue) + " جنيه";
-      c.appendChild(ti);
-      svg.appendChild(c);
-      tween(700 + i * 24, function (e) { c.setAttribute("r", (3.4 * e).toFixed(2)); });
-    });
-
-    var step = Math.max(1, Math.ceil(rows.length / 8));
-    rows.forEach(function (r, i) {
-      if (i % step) return;
-      var t = svgEl("text", { x: X(i), y: H - 8, "text-anchor": "middle" });
-      t.textContent = monthLabel(r.month);
-      svg.appendChild(t);
-    });
+    var d = smoothPath(pts);
+    var area = svgEl("path", { d: d + " L" + pts[pts.length - 1][0].toFixed(1) + " " + (P.t + ih) + " L" + pts[0][0].toFixed(1) + " " + (P.t + ih) + " Z", class: "area-path" });
+    area.style.opacity = 0; svg.appendChild(area);
+    var line = svgEl("path", { d: d, class: "line-path" }); svg.appendChild(line);
+    var minGap = (state.lang === "ar" ? 74 : 54), perLabel = Math.max(1, Math.ceil(minGap / (iw / Math.max(1, rows.length - 1))));
+    var step = perLabel, lastYr = "";
+    rows.forEach(function (r, i) { if (i % step) return; var mm = String(r.month).split("-"), t = svgEl("text", { x: X(i), y: H - 22, "text-anchor": "middle", class: "xlab" }); t.textContent = monthShort(r.month); svg.appendChild(t); if (mm[0] !== lastYr) { lastYr = mm[0]; var t2 = svgEl("text", { x: X(i), y: H - 7, "text-anchor": "middle", class: "yr" }); t2.textContent = mm[0]; svg.appendChild(t2); } });
+    var last = pts[pts.length - 1];
+    svg.appendChild(svgEl("circle", { cx: last[0], cy: last[1], r: 9, class: "end-halo" }));
+    svg.appendChild(svgEl("circle", { cx: last[0], cy: last[1], r: 3.5, class: "end-dot" }));
+    var xh = svgEl("line", { x1: 0, y1: P.t, x2: 0, y2: P.t + ih, class: "xhair", opacity: 0 });
+    var hd = svgEl("circle", { r: 4.5, class: "hdot", opacity: 0 });
+    svg.appendChild(xh); svg.appendChild(hd);
     box.appendChild(svg);
-    var len = line.getTotalLength ? line.getTotalLength() : 0;
-    if (len) {
-      line.style.strokeDasharray = len;
-      line.style.strokeDashoffset = len;
-      tween(950, function (e) { line.style.strokeDashoffset = len * (1 - e); });
+    var tip = document.createElement("div"); tip.className = "tip"; box.appendChild(tip);
+    function move(ev) {
+      var rc = svg.getBoundingClientRect(), cx = ((ev.touches ? ev.touches[0].clientX : ev.clientX) - rc.left) * (W / rc.width);
+      var i = Math.max(0, Math.min(rows.length - 1, Math.round((cx - P.l) / (iw / Math.max(1, rows.length - 1)))));
+      xh.setAttribute("x1", pts[i][0]); xh.setAttribute("x2", pts[i][0]); xh.setAttribute("opacity", 1);
+      hd.setAttribute("cx", pts[i][0]); hd.setAttribute("cy", pts[i][1]); hd.setAttribute("opacity", 1);
+      tip.innerHTML = "<em>" + monthLabel(rows[i].month) + "</em><b>" + nf(rows[i].revenue) + " <small>" + T("egp") + "</small></b>";
+      var lx = pts[i][0] / W * rc.width; lx = Math.max(60, Math.min(rc.width - 60, lx));
+      tip.style.left = lx + "px"; tip.style.top = (pts[i][1] / H * rc.height) + "px"; tip.style.opacity = 1;
     }
+    function leave() { xh.setAttribute("opacity", 0); hd.setAttribute("opacity", 0); tip.style.opacity = 0; }
+    svg.addEventListener("mousemove", move); svg.addEventListener("mouseleave", leave); svg.addEventListener("touchmove", move, { passive: true }); svg.addEventListener("touchend", leave);
+    var len = line.getTotalLength ? line.getTotalLength() : 0;
+    if (len && !RM) { line.style.strokeDasharray = len; line.style.strokeDashoffset = len; tween(1000, function (e) { line.style.strokeDashoffset = len * (1 - e); area.style.opacity = e; }); }
+    else area.style.opacity = 1;
   }
-
-  function hBars(box, items, opts) {
-    opts = opts || {};
-    box.innerHTML = "";
-    items = (items || []).slice(0, opts.limit || 6);
-    if (!items.length) return emptyBox(box);
-    var rowH = opts.rowH || 34, W = boxW(box, 660), H = items.length * rowH + 6;
-    var max = Math.max.apply(null, items.map(function (i) { return +i.value || 0; })) || 1;
-    var svg = svgEl("svg", { viewBox: "0 0 " + W + " " + H, role: "img", "aria-label": opts.label || "" });
-    var labelW = Math.min(152, Math.max(92, Math.round(W * 0.36))), barMax = W - labelW - 62;
-    items.forEach(function (it, i) {
-      var y = i * rowH + 6;
-      var w = Math.max(4, ((+it.value || 0) / max) * barMax);
-      var name = svgEl("text", { x: W - 4, y: y + 15, "text-anchor": "end", style: "direction:ltr" });
-      name.textContent = it.name.length > 20 ? it.name.slice(0, 19) + "…" : it.name;
-      svg.appendChild(name);
-      var bar = svgEl("rect", { x: W - labelW, y: y + 4, width: 0, height: 14, rx: 7, class: "bar" });
-      var ti = svgEl("title");
-      ti.textContent = it.name + " · " + nf(it.value) + (opts.unit || "");
-      bar.appendChild(ti);
-      svg.appendChild(bar);
-      (function (b, target, i) {
-        tween(700 + i * 60, function (e) {
-          var ww = Math.max(2, target * e);
-          b.setAttribute("width", ww.toFixed(1));
-          b.setAttribute("x", (W - labelW - ww).toFixed(1));
-        });
-      })(bar, w, i);
-      var inside = w > 58;
-      var val = svgEl("text", {
-        x: inside ? (W - labelW - 11) : Math.max(4, W - labelW - w - 8),
-        y: y + 15, "text-anchor": "end",
-        style: "direction:ltr;" + (inside ? "fill:#221708;font-weight:600;font-size:11px" : "fill:#8895AC")
-      });
-      val.textContent = compact(it.value);
-      svg.appendChild(val);
-    });
-    box.appendChild(svg);
+  function barList(el, items, limit) {
+    items = (items || []).slice(0, limit || 6);
+    if (!items.length) { el.innerHTML = ""; return; }
+    var max = Math.max.apply(null, items.map(function (i) { return +i.value || 0; })) || 1, tot = items.reduce(function (a, i) { return a + (+i.value || 0); }, 0) || 1;
+    el.innerHTML = items.map(function (it, i) {
+      return '<li class="' + (i === 0 ? "lead" : "") + '"><div class="row"><span><em>' + (i + 1 < 10 ? "0" : "") + (i + 1) + "</em>" + esc(it.name) + "</span><b>" + compact(it.value) + "<u>" + Math.round(it.value / tot * 100) + '%</u></b></div><div class="track"><i data-w="' + Math.round(it.value / max * 100) + '"></i></div></li>';
+    }).join("");
+    var bs = Array.prototype.slice.call(el.querySelectorAll("i[data-w]")); void el.offsetWidth;
+    bs.forEach(function (b, k) { if (RM) { b.style.transition = "none"; b.style.width = b.getAttribute("data-w") + "%"; } else setTimeout(function () { b.style.width = b.getAttribute("data-w") + "%"; }, 40 + k * 70); });
   }
-
-  function donut(box, legendEl, items) {
-    box.innerHTML = "";
-    items = (items || []).filter(function (i) { return +i.value > 0; });
-    if (!items.length) return emptyBox(box);
-    var total = items.reduce(function (a, i) { return a + (+i.value || 0); }, 0);
-    var W = 240, R = 78, C = 2 * Math.PI * R, sw = 22;
-    var svg = svgEl("svg", { viewBox: "0 0 " + W + " " + W, role: "img", "aria-label": "حسب قناة البيع", style: "max-width:250px;margin:0 auto;display:block" });
-    svg.appendChild(svgEl("circle", { cx: W / 2, cy: W / 2, r: R, fill: "none", stroke: "rgba(255,255,255,.06)", "stroke-width": sw }));
+  function donut(box, legend, items) {
+    box.innerHTML = ""; items = (items || []).filter(function (i) { return +i.value > 0; });
+    if (!items.length) { legend.innerHTML = ""; return; }
+    var total = items.reduce(function (a, i) { return a + (+i.value || 0); }, 0), W = 240, R = 80, C = 2 * Math.PI * R, sw = CH.donutSw;
+    var svg = svgEl("svg", { viewBox: "0 0 " + W + " " + W, role: "img" });
+    svg.appendChild(svgEl("circle", { cx: W / 2, cy: W / 2, r: R, fill: "none", style: "stroke:var(--line2)", "stroke-width": sw }));
     var off = 0;
     items.forEach(function (it, i) {
-      var frac = (+it.value || 0) / total;
-      var seg = svgEl("circle", {
-        cx: W / 2, cy: W / 2, r: R, fill: "none",
-        stroke: COLORS[i % COLORS.length], "stroke-width": sw, "stroke-linecap": "butt",
-        "stroke-dasharray": "0 " + C.toFixed(2),
-        "stroke-dashoffset": (-off * C).toFixed(2),
-        transform: "rotate(-90 " + W / 2 + " " + W / 2 + ")"
-      });
-      var ti = svgEl("title");
-      ti.textContent = it.name + " · " + Math.round(frac * 100) + "%";
-      seg.appendChild(ti);
-      svg.appendChild(seg);
-      (function (s, f, i) {
-        tween(760 + i * 90, function (e) {
-          s.setAttribute("stroke-dasharray", Math.max(0, f * C * e - 2.5).toFixed(2) + " " + C.toFixed(2));
-        });
-      })(seg, frac, i);
-      off += frac;
+      var f = it.value / total;
+      var s = svgEl("circle", { cx: W / 2, cy: W / 2, r: R, fill: "none", stroke: COLORS[i % COLORS.length], "stroke-width": sw, "stroke-dasharray": "0 " + C.toFixed(2), "stroke-dashoffset": (-off * C).toFixed(2), transform: "rotate(-90 " + W / 2 + " " + W / 2 + ")", style: "transition:stroke-width .2s;cursor:pointer" });
+      var ti = svgEl("title"); ti.textContent = it.name + " · " + Math.round(f * 100) + "%"; s.appendChild(ti);
+      s.addEventListener("mouseenter", function () { s.setAttribute("stroke-width", sw + 5); }); s.addEventListener("mouseleave", function () { s.setAttribute("stroke-width", sw); });
+      svg.appendChild(s);
+      (function (s, f, i) { tween(800 + i * 90, function (e) { s.setAttribute("stroke-dasharray", Math.max(0, f * C * e - CH.donutGap).toFixed(2) + " " + C.toFixed(2)); }); })(s, f, i);
+      off += f;
     });
-    var t1 = svgEl("text", { x: W / 2, y: W / 2 - 2, "text-anchor": "middle", style: "font-size:19px;fill:#EDF1F8;font-family:Space Grotesk,monospace" });
-    t1.textContent = compact(total);
-    svg.appendChild(t1);
-    var t2 = svgEl("text", { x: W / 2, y: W / 2 + 18, "text-anchor": "middle", style: "font-size:11px;fill:#8895AC" });
-    t2.textContent = "جنيه";
-    svg.appendChild(t2);
+    var t1 = svgEl("text", { x: W / 2, y: W / 2 + 2, "text-anchor": "middle", style: "font-size:24px;font-weight:600;fill:var(--ink);font-family:JetBrains Mono,monospace" }); t1.textContent = compact(total); svg.appendChild(t1);
+    var t2 = svgEl("text", { x: W / 2, y: W / 2 + 22, "text-anchor": "middle", style: "font-size:11px;fill:var(--faint);font-family:inherit" }); t2.textContent = T("egp"); svg.appendChild(t2);
     box.appendChild(svg);
-
-    if (legendEl) {
-      legendEl.innerHTML = items.map(function (it, i) {
-        return '<li><i style="background:' + COLORS[i % COLORS.length] + '"></i>' + esc(it.name) +
-          " <b>" + Math.round(((+it.value || 0) / total) * 100) + "%</b></li>";
-      }).join("");
-    }
+    legend.innerHTML = items.map(function (it, i) { var c = COLORS[i % COLORS.length], pc = Math.round(it.value / total * 100); return '<li><i style="background:' + c + '"></i><span class="ln">' + esc(it.name) + '</span><b>' + compact(it.value) + ' · ' + pc + '%</b><u><s style="width:' + pc + '%;background:' + c + '"></s></u></li>'; }).join("");
+  }
+  function spark(series, color) {
+    if (!series || series.length < 2) return "";
+    var W = 200, H = 34, max = Math.max.apply(null, series), min = Math.min.apply(null, series), rg = (max - min) || 1;
+    var pts = series.map(function (v, i) { return [i * W / (series.length - 1), H - 3 - (v - min) / rg * (H - 8)]; });
+    var d = pts.map(function (p, i) { return (i ? "L" : "M") + p[0].toFixed(1) + " " + p[1].toFixed(1); }).join(" ");
+    return '<svg class="spark" viewBox="0 0 ' + W + " " + H + '" preserveAspectRatio="none" style="--c:' + color + '"><path class="a" d="' + d + " L" + W + " " + H + " L0 " + H + ' Z"/><path class="l" d="' + d + '"/></svg>';
+  }
+  function delta(series) {
+    if (!series || series.length < 6) return "";
+    var a = series.slice(-3).reduce(function (x, y) { return x + y; }, 0), b = series.slice(-6, -3).reduce(function (x, y) { return x + y; }, 0);
+    if (!b) return ""; var p = Math.round((a - b) / b * 100);
+    return '<span class="delta ' + (p >= 0 ? "up" : "down") + '">' + (p >= 0 ? "▲ " : "▼ ") + Math.abs(p) + "%</span>";
   }
 
-  /* ---------- data shape ---------- */
-  function chanName(c) {
-    return ({ web: "الموقع", mobile_app: "تطبيق الموبايل", marketplace: "ماركت بليس", store: "المتاجر" })[c] || c;
-  }
+  /* ---------- data ---------- */
   function normalize(d) {
-    d = d || {};
-    var k = d.kpis || {};
+    d = d || {}; var k = d.kpis || {};
     return {
       kpis: { revenue: k.revenue, orders: k.orders, aov: k.aov, customers: k.customers, margin: k.margin, items: k.items },
       monthly: (d.monthly || []).map(function (m) { return { month: m.month, revenue: +m.revenue || 0, orders: +m.orders || 0 }; }),
-      categories: (d.categories || []).map(function (c) { return { name: c.name, value: +c.revenue || 0 }; }),
-      channels: (d.channels || []).map(function (c) { return { name: chanName(c.name), value: +c.revenue || 0 }; }),
-      cities: (d.cities || []).map(function (c) { return { name: c.name, value: +c.revenue || 0 }; }),
-      products: (d.products || []).map(function (p) { return { name: p.name, revenue: +p.revenue || 0, units: +p.units || 0 }; }),
-      updated_at: d.updated_at || null,
+      categories: (d.categories || []).map(function (c) { return { raw: c.name, revenue: +c.revenue || 0 }; }),
+      channels: (d.channels || []).map(function (c) { return { raw: c.name, revenue: +c.revenue || 0 }; }),
+      cities: (d.cities || []).map(function (c) { return { raw: c.name, revenue: +c.revenue || 0 }; }),
+      segments: (d.segments || []).map(function (c) { return { raw: c.name, revenue: +c.revenue || 0 }; }),
+      products: (d.products || []).map(function (p) { return { raw: p.name, revenue: +p.revenue || 0, units: +p.units || 0 }; }),
       source: d.source || (LIVE ? "live" : "demo")
     };
   }
-
-  function paint(d) {
-    state.data = d;
-    var k = d.kpis || {};
-    var set = function (key, val) {
-      var el = $('[data-kpi="' + key + '"]');
-      if (el) el.textContent = val;
-    };
-    countUp($('[data-kpi="revenue"]'), +k.revenue || 0, 1100);
-    countUp($('[data-kpi="orders"]'), +k.orders || 0, 1000);
-    countUp($('[data-kpi="aov"]'), +k.aov || 0, 950);
-    countUp($('[data-kpi="customers"]'), +k.customers || 0, 1050);
-    countUp($('[data-kpi="margin"]'), +k.margin || 0, 1150);
-    countUp($('[data-kpi="items"]'), +k.items || 0, 1000);
-    set("marginPct", k.revenue ? Math.round((k.margin / k.revenue) * 100) + "%" : "—");
-
-    var heroRev = $('[data-num="kpi-revenue"]');
-    if (heroRev) heroRev.textContent = compact(k.revenue);
-    var heroOrd = $('[data-num="kpi-orders"]');
-    if (heroOrd) heroOrd.textContent = nf(k.orders);
-    var heroAov = $('[data-num="kpi-aov"]');
-    if (heroAov) heroAov.textContent = nf(k.aov);
-
+  function items(arr, kind) { return arr.map(function (x) { return { name: nameOf(kind, x.raw), value: x.revenue }; }); }
+  function paint(d, quiet) {
+    state.data = d; var k = d.kpis || {};
+    var rev = d.monthly.map(function (m) { return m.revenue; }), ord = d.monthly.map(function (m) { return m.orders; });
+    var aovS = d.monthly.map(function (m) { return m.orders ? m.revenue / m.orders : 0; });
+    var cards = [
+      ["kl_rev", k.revenue, "egp", rev, COLORS[0], "revenue"], ["kl_ord", k.orders, "completed", ord, COLORS[0], "orders"],
+      ["kl_aov", k.aov, "egp", aovS, COLORS[0], "aov"], ["kl_cus", k.customers, "buyers", ord, COLORS[0], "customers"]
+    ];
+    $("#kpiMain").innerHTML = cards.map(function (c) {
+      return '<article class="kpi"><div class="kpi-top"><span class="kpi-label">' + T(c[0]) + "</span>" + delta(c[3]) + '</div><b class="kpi-value" data-k="' + c[5] + '" title="' + nf(c[1]) + '">' + (c[5] === "revenue" ? compact(c[1]) : nf(c[1])) + '</b><span class="kpi-sub">' + T(c[2]) + "</span>" + spark(c[3], c[4]) + "</article>";
+    }).join("");
     var best = d.monthly.reduce(function (a, m) { return (!a || m.revenue > a.revenue) ? m : a; }, null);
-    set("bestMonth", best ? monthLabel(best.month) : "—");
-    var bs = $('[data-kpi="bestMonthSub"]');
-    if (bs) bs.textContent = best ? compact(best.revenue) + " جنيه" : "—";
-
+    var sub = [["kl_mar", nf(k.margin), T("egp")], ["kl_itm", nf(k.items), T("units")], ["kl_best", best ? monthLabel(best.month) : "—", best ? compact(best.revenue) + " " + T("egp") : ""], ["kl_pct", k.revenue ? Math.round(k.margin / k.revenue * 100) + "%" : "—", T("of_rev")]];
+    $("#kpiSub").innerHTML = sub.map(function (s) { return '<article class="kpi kpi-mini"><span class="kpi-label">' + T(s[0]) + '</span><b class="kpi-value">' + s[1] + '</b><span class="kpi-sub">' + s[2] + "</span></article>"; }).join("");
+    if (!quiet) { var map = { revenue: k.revenue, orders: k.orders, aov: k.aov, customers: k.customers }; $$("[data-k]").forEach(function (el) { var key = el.getAttribute("data-k"), v = +map[key] || 0, f = key === "revenue" ? compact : nf; countUp(el, v, 900, f); setTimeout(function () { el.textContent = f(v); }, 1000); }); }
+    [["revenue", k.revenue], ["orders", k.orders], ["aov", k.aov]].forEach(function (x) { var el = $('[data-hero="' + x[0] + '"]'); if (el) el.textContent = x[0] === "revenue" ? compact(x[1]) : nf(x[1]); });
     ensureDefs();
     lineChart($("#chartTrend"), d.monthly);
-    donut($("#chartChannels"), $("#legendChannels"), d.channels);
-    hBars($("#chartCats"), d.categories, { limit: 6, unit: " جنيه" });
-    hBars($("#chartCities"), d.cities, { limit: 6, unit: " جنيه" });
-
-    $("#rankProducts").innerHTML = d.products.slice(0, 8).map(function (p) {
-      return '<li><span class="r-name">' + esc(p.name) + '</span><span class="r-val">' + compact(p.revenue) + "</span></li>";
-    }).join("") || '<li><span class="r-name">مفيش بيانات</span></li>';
-
-    if (d.monthly.length) {
-      $("#trendNote").textContent = monthLabel(d.monthly[0].month) + " — " + monthLabel(d.monthly[d.monthly.length - 1].month);
-    }
-    var foot = $("#footNote");
-    if (foot) foot.textContent = LIVE && d.source === "live" ? "بيانات مباشرة" : "بيانات تجريبية";
-    var fn = $("#filtersNote");
-    if (fn) fn.textContent = state.period === "all" ? "كل الفترة" : "سنة " + state.period;
+    donut($("#chartChannels"), $("#legendChannels"), items(d.channels, "chans"));
+    donut($("#chartSeg"), $("#legendSeg"), items(d.segments, "segs"));
+    barList($("#barsCats"), items(d.categories, "cats"), 6);
+    barList($("#barsCities"), items(d.cities, "cities"), 6);
+    var pm = Math.max.apply(null, d.products.map(function (p) { return p.revenue; })) || 1;
+    $("#rankProducts").innerHTML = d.products.slice(0, 7).map(function (p) { return '<li><span class="r-name">' + esc(nameOf("prods", p.raw)) + (p.units ? '<span class="r-units">' + nf(p.units) + " " + T("units") + "</span>" : "") + '</span><span class="r-val">' + compact(p.revenue) + "</span></li>"; }).join("");
+    if (d.monthly.length) $("#trendNote").textContent = monthLabel(d.monthly[0].month) + " → " + monthLabel(d.monthly[d.monthly.length - 1].month);
+    $("#filtersNote").textContent = state.period === "all" ? T("all_period") : T("year") + state.period;
   }
-
-  /* ---------- loading ---------- */
-  function timeoutSignal(ms) {
-    if (typeof AbortSignal !== "undefined" && AbortSignal.timeout) return AbortSignal.timeout(ms);
-    var c = new AbortController();
-    setTimeout(function () { c.abort(); }, ms);
-    return c.signal;
+  function timeoutSignal(ms) { if (window.AbortSignal && AbortSignal.timeout) return AbortSignal.timeout(ms); var c = new AbortController(); setTimeout(function () { c.abort(); }, ms); return c.signal; }
+  function demoSlice(p) {
+    var s = (DEMO.periods || {})[p] || (DEMO.periods || {}).all || {}, o = JSON.parse(JSON.stringify(s));
+    o.monthly = (DEMO.monthly || []).filter(function (m) { return p === "all" || String(m.month).indexOf(p) === 0; }); o.source = "demo"; return o;
   }
-
-  function demoSlice(period) {
-    var p = (DEMO.periods || {})[period] || (DEMO.periods || {}).all || {};
-    var out = JSON.parse(JSON.stringify(p));
-    out.monthly = (DEMO.monthly || []).filter(function (m) {
-      return period === "all" || String(m.month).indexOf(period) === 0;
-    });
-    out.source = "demo";
-    return out;
-  }
-
-  function loadPeriod(period, opts) {
-    state.period = period;
-    $$("#filters .filter-btn").forEach(function (b) {
-      b.classList.toggle("active", b.getAttribute("data-period") === period);
-    });
-    if (!LIVE) { paint(normalize(demoSlice(period))); setStatus("demo"); return; }
-    var url = CFG.apiBase + (CFG.dashboardPath || "/webhook/ttd-dashboard") + "?period=" + encodeURIComponent(period);
-    fetch(url, { headers: { "Accept": "application/json" }, signal: timeoutSignal((CFG.dashboardTimeout || 25) * 1000) })
+  function loadPeriod(p) {
+    state.period = p;
+    $$("#filters .filter-btn").forEach(function (b) { b.classList.toggle("active", b.getAttribute("data-period") === p); });
+    if (!LIVE) { paint(normalize(demoSlice(p))); setStatus("demo"); return; }
+    fetch(CFG.apiBase + (CFG.dashboardPath || "/webhook/ttd-dashboard") + "?period=" + encodeURIComponent(p), { headers: { Accept: "application/json" }, signal: timeoutSignal((CFG.dashboardTimeout || 25) * 1000) })
       .then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
       .then(function (j) {
         var d = j && j.dashboard ? (typeof j.dashboard === "string" ? JSON.parse(j.dashboard) : j.dashboard) : (j.data || j);
-        if (!d || !d.kpis) throw new Error("bad payload");
-        d.source = "live";
-        paint(normalize(d));
-        setStatus("live");
+        if (!d || !d.kpis) throw new Error("bad payload"); d.source = "live"; paint(normalize(d)); setStatus("live");
       })
-      .catch(function (e) {
-        console.warn("dashboard fallback:", e && e.message);
-        paint(normalize(demoSlice(period)));
-        setStatus(opts && opts.quiet ? "demo" : "err");
-        setTimeout(function () { setStatus("demo"); }, 2500);
-      });
+      .catch(function (e) { console.warn("dashboard fallback:", e && e.message); paint(normalize(demoSlice(p))); setStatus("err"); setTimeout(function () { if (state.status === "err") setStatus("demo"); }, 2600); });
   }
 
-  function setStatus(kind) {
-    var pill = $("#statusPill"), txt = $("#statusText");
-    pill.classList.remove("warn", "err");
-    if (kind === "live") txt.textContent = "متصل بالـ API";
-    else if (kind === "demo") { pill.classList.add("warn"); txt.textContent = "وضع العرض · بيانات تجريبية"; }
-    else { pill.classList.add("err"); txt.textContent = "الـ API مش متاح دلوقتي"; }
+  /* ---------- answer composer ---------- */
+  function isNum(v) { return v !== null && v !== "" && v !== undefined && typeof v !== "boolean" && !isNaN(Number(v)); }
+  function colName(c) { var m = I18N[state.lang].cols; return m[c] || String(c).replace(/_/g, " "); }
+  function periodLabel(p) { if (!p) return ""; return p === "all" ? T("all_period") : (T("year") + p); }
+  function composeAnswer(d, question) {
+    var lang = state.lang, status = String(d.status || "").toLowerCase();
+    var rows = Array.isArray(d.rows) ? d.rows : null, per = d.period ? fmt(T("c_period"), { p: periodLabel(d.period) }) : "";
+    var title = d.title && (hasAr(d.title) === (lang === "ar")) ? String(d.title).trim() : "";
+    if (title && d.period && title.indexOf(String(d.period)) >= 0) per = "";
+    if (status === "blocked") return T("c_blocked");
+    if (status === "error" || (d.error && !(rows && rows.length))) return T("c_error");
+    if (!rows) return "";
+    if (!rows.length) return fmt(T("c_empty"), { p: per });
+    var cols = (Array.isArray(d.columns) && d.columns.length) ? d.columns : Object.keys(rows[0] || {});
+    var numCols = cols.filter(function (c) { return isNum(rows[0][c]); });
+    var vc = (d.y_field && cols.indexOf(d.y_field) >= 0 && isNum(rows[0][d.y_field])) ? d.y_field : numCols[numCols.length - 1];
+    var lc = (d.x_field && cols.indexOf(d.x_field) >= 0 && d.x_field !== vc) ? d.x_field : cols.filter(function (c) { return c !== vc && !isNum(rows[0][c]); })[0] || cols.filter(function (c) { return c !== vc; })[0];
+    if (!vc) return fmt(T("c_one"), { label: title || T("c_result"), v: rows.length + " " + T("rows") });
+    var measure = colName(vc);
+    function lab(r) { var v = r[lc]; if (/month|date/i.test(lc || "")) return monthLabel(String(v).slice(0, 7)); return nameOf(lc === "city" ? "cities" : lc === "category" ? "cats" : lc === "channel" ? "chans" : lc === "segment" ? "segs" : lc === "product_name" ? "prods" : "x", String(v)); }
+    var val = function (r) { return compact(Number(r[vc])); };
+    if (rows.length === 1 && (!lc || cols.length === 1 || numCols.length === cols.length))
+      return fmt(T("c_total"), { m: measure, v: val(rows[0]), p: per });
+    var timeLike = lc && /month|date|week/i.test(lc) && rows.length >= 3;
+    if (timeLike) {
+      var mx = rows.reduce(function (a, r) { return Number(r[vc]) > Number(a[vc]) ? r : a; }, rows[0]), f = rows[0], l = rows[rows.length - 1];
+      return fmt(T("c_move"), { m: measure, a: val(f), la: lab(f), b: val(l), lb: lab(l), mx: val(mx), lm: lab(mx) }) + (per ? "" : "");
+    }
+    var n = rows.length, shown = rows.slice(0, 3), by = T("c_by"), parts = shown.map(function (r, i) {
+      var sep = i === 0 ? "" : (i === 1 ? " " + T("c_then") + " " : (lang === "ar" ? "، " : ", ") + T("c_and") + " ");
+      return sep + "**" + lab(r) + "** " + by + " " + val(r);
+    });
+    var intro = title || (T("c_top") + " " + n + " " + colName(lc || "name") + (per ? "" : ""));
+    var out = intro + per + ": " + parts.join(lang === "ar" && false ? "" : "");
+    out = out.replace(/ ([،,]) /g, "$1 ");
+    if (n > 3) out += (lang === "ar" ? "، " : ", ") + fmt(T("c_more"), { n: n - 3 });
+    return out + ".";
   }
 
-  /* ---------- ask ---------- */
+  /* ---------- ask / answer ---------- */
   function mdLite(src) {
     var s = esc(src || "");
-    s = s.replace(/```([\s\S]*?)```/g, function (_, code) { return "<pre>" + code.replace(/^\n/, "") + "</pre>"; });
-    s = s.replace(/!\[[^\]]*\]\((https?:\/\/[^\s)]+)\)/g, function (_, url) {
-      return '<div class="answer-chart"><img src="' + esc(url) + '" alt="chart" loading="lazy"></div>';
-    });
-    s = s.replace(/`([^`]+)`/g, "<code>$1</code>");
-    s = s.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
-    var blocks = s.split(/\n{2,}/).map(function (block) {
-      block = block.trim();
-      if (!block) return "";
-      if (/^<(pre|div|ul)/.test(block)) return block;
-      if (/^[-•*]\s+/m.test(block)) {
-        return "<ul>" + block.split(/\n/).filter(Boolean).map(function (l) {
-          return "<li>" + l.replace(/^[-•*]\s+/, "") + "</li>";
-        }).join("") + "</ul>";
-      }
-      return "<p>" + block.replace(/\n/g, "<br>") + "</p>";
-    });
-    return blocks.join("");
+    s = s.replace(/```([\s\S]*?)```/g, function (_, c) { return "<pre>" + c.replace(/^\n/, "") + "</pre>"; });
+    s = s.replace(/!\[[^\]]*\]\((https?:\/\/[^\s)]+)\)/g, function (_, u) { return '<div class="answer-chart"><img src="' + esc(u) + '" alt="' + T("chart_alt") + '" loading="lazy"></div>'; });
+    s = s.replace(/`([^`]+)`/g, "<code>$1</code>").replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
+    return s.split(/\n{2,}/).map(function (b) {
+      b = b.trim(); if (!b) ""; if (!b) return "";
+      if (/^<(pre|div|ul)/.test(b)) return b;
+      if (/^[-•*]\s+/m.test(b)) return "<ul>" + b.split(/\n/).filter(Boolean).map(function (l) { return "<li>" + l.replace(/^[-•*]\s+/, "") + "</li>"; }).join("") + "</ul>";
+      return "<p>" + b.replace(/\n/g, "<br>") + "</p>";
+    }).join("");
   }
-
-  function ask(question) {
-    var area = $("#answerArea"), btn = $("#askBtn");
-    btn.disabled = true;
-    area.innerHTML =
-      '<div class="skeleton"><div class="sk-line"></div><div class="sk-line"></div><div class="sk-line"></div></div>' +
-      '<div class="q-line" style="margin-top:12px">' + esc(question) + "</div>";
-
-    if (!LIVE) {
-      setTimeout(function () { renderAnswer(demoAnswer(question), question, true); btn.disabled = false; }, 620);
-      return;
-    }
-    fetch(CFG.apiBase + (CFG.askPath || "/webhook/ttd-ask"), {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "Accept": "application/json" },
-      body: JSON.stringify({ question: question }),
-      signal: timeoutSignal((CFG.askTimeout || 60) * 1000)
-    })
+  function emptyAnswer() { $("#answerArea").innerHTML = '<div class="answer-empty"><span class="ae-icon">✦</span><p>' + T("empty_ans") + "</p></div>"; }
+  function ask(q) {
+    var area = $("#answerArea"), btn = $("#askBtn"); btn.disabled = true;
+    area.innerHTML = '<div class="skeleton"><div class="sk-line"></div><div class="sk-line"></div><div class="sk-line"></div></div><div class="q-line" style="margin-top:12px">' + esc(q) + "</div>";
+    function done(d, demo, fb) { state.last = { d: d, q: q, demo: demo, fb: fb }; renderAnswer(d, q, demo, fb); btn.disabled = false; }
+    if (!LIVE) { setTimeout(function () { done(demoAnswer(q), true, false); }, 650); return; }
+    fetch(CFG.apiBase + (CFG.askPath || "/webhook/ttd-ask"), { method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify({ question: q }), signal: timeoutSignal((CFG.askTimeout || 60) * 1000) })
       .then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
-      .then(function (j) {
-        var d = j && j.result_json ? (typeof j.result_json === "string" ? JSON.parse(j.result_json) : j.result_json) : (j.data || j);
-        renderAnswer(d, question, false);
-      })
-      .catch(function (e) {
-        console.warn("ask failed:", e && e.message);
-        renderAnswer(demoAnswer(question), question, true);
-      })
-      .then(function () { btn.disabled = false; });
+      .then(function (j) { var d = j && j.result_json ? (typeof j.result_json === "string" ? JSON.parse(j.result_json) : j.result_json) : (j.data || j); done(d, false, false); })
+      .catch(function (e) { console.warn("ask failed:", e && e.message); done(demoAnswer(q), true, true); });
   }
-
-  function renderAnswer(d, question, isDemo) {
-    d = d || {};
-    var area = $("#answerArea");
-    var answer = d.answer || d.output || d.text || "";
-    var sql = d.sql || "";
-    var period = d.period || "";
-    var rows = d.row_count != null ? d.row_count : (Array.isArray(d.rows) ? d.rows.length : null);
-    var chart = d.chart_url || "";
-
-    var html = '<article class="answer">';
-    html += '<p class="q-line">' + esc(question) + "</p>";
-    html += '<div class="a-body">' + (answer ? mdLite(answer) : "<p>مفيش إجابة نصية، بس الأرقام تحت.</p>") + "</div>";
-    if (chart) html += '<div class="answer-chart"><img src="' + esc(chart) + '" alt="chart" loading="lazy"></div>';
-    else if (Array.isArray(d.rows) && d.rows.length) html += '<div class="chart" id="ansChart"></div>';
-
+  function renderAnswer(d, q, demo, fb) {
+    d = d || {}; var area = $("#answerArea");
+    var text = d.answer || d.output || d.text || composeAnswer(d, q) || "";
+    var sql = d.sql || "", period = d.period || "", n = d.row_count != null ? d.row_count : (Array.isArray(d.rows) ? d.rows.length : null);
+    var h = '<article class="answer"><p class="q-line">' + esc(q) + '</p><div class="a-body">' + (text ? mdLite(text) : "<p>" + T("no_ans") + "</p>") + "</div>";
+    if (d.chart_url) h += '<div class="answer-chart"><img src="' + esc(d.chart_url) + '" alt="' + T("chart_alt") + '" loading="lazy"></div>';
+    else if (Array.isArray(d.rows) && d.rows.length > 1) h += '<ul class="bars" id="ansBars" style="margin-top:18px"></ul>';
     var meta = [];
-    if (period) meta.push('<span class="meta">' + esc(period) + "</span>");
-    if (rows != null) meta.push('<span class="meta">' + nf(rows) + " rows</span>");
-    if (d.chart_type) meta.push('<span class="meta">' + esc(d.chart_type) + "</span>");
-    if (meta.length) html += '<div class="meta-row">' + meta.join("") + "</div>";
-
-    if (sql) {
-      html += '<details class="sql-box"><summary><span>SQL</span><button class="copy-btn" type="button">نسخ</button></summary>' +
-        "<pre>" + esc(sql) + "</pre></details>";
-    }
-    html += "</article>";
-    if (isDemo) html += '<div class="note">وضع العرض: دي إجابة تجريبية من لقطة بيانات جاهزة. لما توصّلي الـ n8n API، الإجابة هتيجي من الداتابيز الحقيقية.</div>';
-    area.innerHTML = html;
-
-    var pre = $("pre", area), copy = $(".copy-btn", area);
-    if (copy && pre) {
-      copy.addEventListener("click", function () {
-        navigator.clipboard.writeText(pre.textContent).then(function () {
-          copy.textContent = "اتنسخ ✓";
-          setTimeout(function () { copy.textContent = "نسخ"; }, 1500);
-        });
-      });
-    }
-    var ac = $("#ansChart");
-    if (ac && Array.isArray(d.rows) && d.rows.length) {
-      var cols = Object.keys(d.rows[0] || {});
-      var numCol = cols.find(function (c) { return typeof d.rows[0][c] === "number" || /^-?[\d.]+$/.test(String(d.rows[0][c])); });
-      var lblCol = cols.find(function (c) { return c !== numCol; }) || cols[0];
-      if (numCol) {
-        ensureDefs();
-        hBars(ac, d.rows.slice(0, 8).map(function (r) {
-          return { name: String(r[lblCol]).slice(0, 26), value: +r[numCol] || 0 };
-        }), { limit: 6, unit: "", rowH: 30 });
-      }
+    if (period) meta.push('<span class="meta">' + esc(periodLabel(period)) + "</span>");
+    if (n != null) meta.push('<span class="meta">' + nf(n) + " " + T("rows") + "</span>");
+    if (d.chart_type && d.chart_type !== "none") meta.push('<span class="meta">' + esc(d.chart_type) + "</span>");
+    if (meta.length) h += '<div class="meta-row">' + meta.join("") + "</div>";
+    if (sql) h += '<details class="sql-box"><summary><span>SQL</span><button class="copy-btn" type="button">' + T("copy") + "</button></summary><pre>" + esc(sql) + "</pre></details>";
+    h += "</article>";
+    if (fb) h += '<div class="note err">' + T("fallback_note") + "</div>"; else if (demo) h += '<div class="note">' + T("demo_note") + "</div>";
+    area.innerHTML = h;
+    var pre = $("pre", area), cp = $(".copy-btn", area);
+    if (cp && pre) cp.addEventListener("click", function (e) { e.preventDefault(); e.stopPropagation(); navigator.clipboard.writeText(pre.textContent).then(function () { cp.textContent = T("copied"); setTimeout(function () { cp.textContent = T("copy"); }, 1500); }); });
+    var ab = $("#ansBars");
+    if (ab && Array.isArray(d.rows)) {
+      var cols = Object.keys(d.rows[0] || {}), nc = cols.filter(function (c) { return isNum(d.rows[0][c]); }), vc = (d.y_field && cols.indexOf(d.y_field) >= 0) ? d.y_field : nc[nc.length - 1];
+      var lc = (d.x_field && cols.indexOf(d.x_field) >= 0 && d.x_field !== vc) ? d.x_field : cols.filter(function (c) { return c !== vc; })[0];
+      if (vc && lc) barList(ab, d.rows.slice(0, 8).map(function (r) { var v = String(r[lc]); return { name: /month|date/i.test(lc) ? monthLabel(v.slice(0, 7)) : nameOf("x", v.slice(0, 34)), value: Number(r[vc]) || 0 }; }), 8); else ab.remove();
     }
   }
-
-  /* ---------- demo answers ---------- */
   function demoAnswer(q) {
-    var t = (q || "").toLowerCase();
-    var slice = demoSlice(state.period === "all" ? "all" : state.period);
-    var D = {
-      kpis: slice.kpis, monthly: slice.monthly, categories: slice.categories || [],
-      channels: (slice.channels || []).map(function (c) { return { name: chanName(c.name), value: c.revenue }; }),
-      cities: (slice.cities || []).map(function (c) { return { name: c.name, value: c.revenue }; }),
-      products: slice.products || [], segments: slice.segments || []
-    };
+    var t = (q || "").toLowerCase(), yrQ = (t.match(/20\d\d/) || [])[0] || "", p = ["2024", "2025", "2026"].indexOf(yrQ) >= 0 ? yrQ : (state.period === "all" ? "all" : state.period);
+    var S = demoSlice(p), yr = p === "all" ? "" : p, where = "where status = 'completed'" + (yr ? " and order_year = " + yr : "");
+    var per = yr ? (state.lang === "en" ? "Year " + yr : "سنة " + yr) : (state.lang === "en" ? "Dec 2024 – Nov 2026" : "ديسمبر 2024 – نوفمبر 2026");
     var has = function () { return Array.prototype.some.call(arguments, function (w) { return t.indexOf(w) >= 0; }); };
-    var yrInQ = (t.match(/20\d\d/) || [])[0] || "";
-    var yr = yrInQ || (state.period === "all" ? "" : state.period);
-
-    if (has("منتج", "products", "product")) {
-      var rows = D.products.slice(0, 5).map(function (p) { return { product_name: p.name, revenue: p.revenue }; });
-      return {
-        answer: "أعلى 5 منتجات" + (yr ? " في " + yr : "") + ": **" + rows[0].product_name + "** في المقدمة بإيراد " + nf(rows[0].revenue) + " جنيه.\n\n" +
-          rows.map(function (r, i) { return (i + 1) + ". " + r.product_name + " — " + nf(r.revenue) + " جنيه"; }).join("\n") +
-          "\n\nالخمسة مع بعض بيمثلوا " + compact(rows.reduce(function (a, r) { return a + r.revenue; }, 0)) + " جنيه.",
-        sql: "select product_name, round(sum(revenue), 2) as revenue\nfrom v_sales\nwhere status = 'completed'" + (yr ? " and order_year = " + yr : "") + "\ngroup by 1\norder by 2 desc\nlimit 5",
-        period: yr ? "يناير " + yr + " – نوفمبر " + yr : "ديسمبر 2024 – نوفمبر 2026",
-        row_count: 5, rows: rows, chart_type: "bar"
-      };
-    }
-    if (has("مدين", "city", "cities")) {
-      var c = D.cities.slice(0, 6);
-      return {
-        answer: "**" + c[0].name + "** أعلى مدينة بإيراد " + nf(c[0].value) + " جنيه، وبعدها " + c[1].name + " و" + c[2].name + ".",
-        sql: "select city, round(sum(revenue), 2) as revenue\nfrom v_sales\nwhere status = 'completed'" + (yr ? " and order_year = " + yr : "") + "\ngroup by 1\norder by 2 desc\nlimit 10",
-        period: yr ? "سنة " + yr : "ديسمبر 2024 – نوفمبر 2026",
-        row_count: c.length, rows: c.map(function (x) { return { city: x.name, revenue: x.value }; }), chart_type: "bar"
-      };
-    }
-    if (has("قناة", "قنوات", "channel")) {
-      var ch = D.channels;
-      return {
-        answer: "**" + ch[0].name + "** أعلى قناة بإيراد " + nf(ch[0].value) + " جنيه، والفرق بينها وبين " + ch[1].name + " حوالي " + compact(ch[0].value - ch[1].value) + " جنيه بس، يعني التوزيع متقارب.",
-        sql: "select channel, round(sum(revenue), 2) as revenue\nfrom v_sales\nwhere status = 'completed'" + (yr ? " and order_year = " + yr : "") + "\ngroup by 1\norder by 2 desc",
-        period: yr ? "سنة " + yr : "ديسمبر 2024 – نوفمبر 2026",
-        row_count: ch.length, rows: ch.map(function (x) { return { channel: x.name, revenue: x.value }; }), chart_type: "bar"
-      };
-    }
-    if (has("شريحة", "segment")) {
-      var sg = D.segments.map(function (s) { return { segment: s.name, revenue: s.revenue }; });
-      return {
-        answer: "شريحة **" + (sg[0] ? sg[0].segment : "Consumer") + "** هي أكبر مصدر إيراد، وبعدها " + (sg[1] ? sg[1].segment : "SMB") + ".",
-        sql: "select segment, round(sum(revenue), 2) as revenue\nfrom v_sales\nwhere status = 'completed'" + (yr ? " and order_year = " + yr : "") + "\ngroup by 1\norder by 2 desc",
-        period: yr ? "سنة " + yr : "ديسمبر 2024 – نوفمبر 2026",
-        row_count: sg.length, rows: sg, chart_type: "bar"
-      };
-    }
-    if (has("ترند", "شهر", "month", "trend")) {
-      var revs = D.monthly.map(function (m) { return m.revenue; });
-      return {
-        answer: "الإيراد الشهري بيتحرك بين " + compact(Math.min.apply(null, revs)) + " و" + compact(Math.max.apply(null, revs)) + " جنيه، مع قمة واضحة في نوفمبر وديسمبر بسبب الموسم.",
-        sql: "select order_month, round(sum(revenue), 2) as revenue\nfrom v_sales\nwhere status = 'completed'" + (yr ? " and order_year = " + yr : "") + "\ngroup by 1\norder by 1",
-        period: yr ? "سنة " + yr : "ديسمبر 2024 – نوفمبر 2026",
-        row_count: D.monthly.length,
-        rows: D.monthly.slice(-6).map(function (m) { return { month: m.month, revenue: m.revenue }; }),
-        chart_type: "line"
-      };
-    }
-    return {
-      answer: "إجمالي الإيراد " + nf(D.kpis.revenue) + " جنيه من " + nf(D.kpis.orders) + " أوردر مكتمل، بمتوسط أوردر " + nf(D.kpis.aov) + " جنيه.\n\n" +
-        "أعلى فئة " + (D.categories[0] ? D.categories[0].name : "—") + "، وأعلى قناة " + (D.channels[0] ? D.channels[0].name : "—") + ".\n\nجرّبي تسألي عن منتج أو مدينة أو شهر معين.",
-      sql: "select round(sum(revenue), 2) as revenue,\n       count(distinct order_id) as orders\nfrom v_sales\nwhere status = 'completed'" + (yr ? "\n  and order_year = " + yr : ""),
-      period: yr ? "سنة " + yr : "ديسمبر 2024 – نوفمبر 2026",
-      row_count: 1, chart_type: "none"
-    };
+    var mk = function (title, col, rows, sql, ct, x) { return { status: "ok", title: title, columns: [x || col, "revenue"], rows: rows, row_count: rows.length, period: p, sql: sql, chart_type: ct || "bar", x_field: x || col, y_field: "revenue" }; };
+    if (has("منتج", "product")) { var r = S.products.slice(0, 5).map(function (x) { return { product_name: x.name, revenue: x.revenue }; });
+      return mk(state.lang === "en" ? "Top 5 products by sales" + (yr ? " in " + yr : "") : "أعلى 5 منتجات مبيعًا" + (yr ? " في " + yr : ""), "product_name", r, "select product_name, round(sum(revenue), 2) as revenue\nfrom v_sales\n" + where + "\ngroup by 1\norder by 2 desc\nlimit 5"); }
+    if (has("مدين", "city", "cities")) return mk("", "city", S.cities.slice(0, 6).map(function (x) { return { city: x.name, revenue: x.revenue }; }), "select city, round(sum(revenue), 2) as revenue\nfrom v_sales\n" + where + "\ngroup by 1\norder by 2 desc\nlimit 10");
+    if (has("قناة", "قنوات", "قنو", "channel")) return mk("", "channel", S.channels.map(function (x) { return { channel: x.name, revenue: x.revenue }; }), "select channel, round(sum(revenue), 2) as revenue\nfrom v_sales\n" + where + "\ngroup by 1\norder by 2 desc");
+    if (has("شريحة", "شرائح", "segment")) return mk("", "segment", S.segments.map(function (x) { return { segment: x.name, revenue: x.revenue }; }), "select segment, round(sum(revenue), 2) as revenue\nfrom v_sales\n" + where + "\ngroup by 1\norder by 2 desc");
+    if (has("فئة", "فئات", "categor")) return mk("", "category", S.categories.map(function (x) { return { category: x.name, revenue: x.revenue }; }), "select category, round(sum(revenue), 2) as revenue\nfrom v_sales\n" + where + "\ngroup by 1\norder by 2 desc");
+    if (has("ترند", "شهر", "month", "trend")) return mk("", "order_month", S.monthly.map(function (m) { return { order_month: m.month + "-01", revenue: m.revenue }; }), "select order_month, round(sum(revenue), 2) as revenue\nfrom v_sales\n" + where + "\ngroup by 1\norder by 1", "line");
+    return { status: "ok", title: "", columns: ["revenue"], rows: [{ revenue: S.kpis.revenue }], row_count: 1, period: per, sql: "select round(sum(revenue), 2) as revenue\nfrom v_sales\n" + where, chart_type: "none", y_field: "revenue" };
   }
 
-  /* ---------- language ---------- */
-  function toggleLang() {
-    var toEn = state.lang === "ar";
-    state.lang = toEn ? "en" : "ar";
-    document.documentElement.lang = toEn ? "en" : "ar";
-    document.documentElement.dir = toEn ? "ltr" : "rtl";
-    document.body.dir = toEn ? "ltr" : "rtl";
-    $$("[data-en]").forEach(function (el) {
-      if (!el.dataset.ar) el.dataset.ar = el.textContent;
-      el.textContent = toEn ? el.getAttribute("data-en") : el.dataset.ar;
-    });
-    $$("[data-en-ph]").forEach(function (el) {
-      if (!el.dataset.arPh) el.dataset.arPh = el.getAttribute("placeholder") || "";
-      el.setAttribute("placeholder", toEn ? el.getAttribute("data-en-ph") : el.dataset.arPh);
-    });
-    $("#langBtn").textContent = toEn ? "AR" : "EN";
-  }
-
-  function emptyAnswer() {
-    var area = $("#answerArea");
-    area.innerHTML = '<div class="answer-empty"><span class="ae-icon">✦</span>' +
-      '<p>اكتبي سؤالك فوق أو دوسي على اقتراح، وهتلاقي الإجابة والرسم والـ SQL هنا.</p></div>';
-  }
-
+  /* ---------- polish ---------- */
   function reveal() {
-    var els = $$(".sec-head, .kpi, .card, .steps li, .ask-wrap, .hero-copy, .hero-card");
-    if (!("IntersectionObserver" in window) || RM) {
-      els.forEach(function (e) { e.classList.add("in"); });
-      return;
-    }
-    var fired = false;
-    var io = new IntersectionObserver(function (entries) {
-      fired = true;
-      entries.forEach(function (en) {
-        if (en.isIntersecting) { en.target.classList.add("in"); io.unobserve(en.target); }
-      });
-    }, { rootMargin: "0px 0px -6% 0px", threshold: 0.06 });
-
+    var els = $$(".sec-head,.kpi,.card,.steps li,.ask-wrap,.hero-copy,.hero-card,.stack");
+    if (!("IntersectionObserver" in window) || RM) { els.forEach(function (e) { e.classList.add("in"); }); return; }
+    var fired = false, io = new IntersectionObserver(function (en) { fired = true; en.forEach(function (x) { if (x.isIntersecting) { x.target.classList.add("in"); io.unobserve(x.target); } }); }, { rootMargin: "0px 0px -6% 0px", threshold: 0.05 });
     var vh = window.innerHeight || 800;
-    els.forEach(function (el, i) {
-      if (el.getBoundingClientRect().top < vh * 0.94) { el.classList.add("in"); return; }
-      el.classList.add("reveal");
-      el.style.transitionDelay = (Math.min(i % 6, 5) * 55) + "ms";
-      io.observe(el);
-    });
-    // أمان: لو المتصفح ما نفعش الـ observer لأي سبب، ما نسيش المحتوى مخفي
-    setTimeout(function () {
-      if (!fired) els.forEach(function (e) { e.classList.add("in"); });
-    }, 1400);
+    els.forEach(function (el, i) { if (el.getBoundingClientRect().top < vh * 0.94) return; el.classList.add("reveal"); el.style.transitionDelay = (Math.min(i % 6, 5) * 55) + "ms"; io.observe(el); });
+    setTimeout(function () { if (!fired) els.forEach(function (e) { e.classList.add("in"); }); }, 1600);
   }
+  function chrome() {
+    var head = $("#head"), bar = $("#progress"), glow = $("#glow"), links = $$(".site-nav a");
+    function onScroll() {
+      var y = window.scrollY || 0, h = document.documentElement.scrollHeight - window.innerHeight;
+      head.classList.toggle("scrolled", y > 20); bar.style.transform = "scaleX(" + (h > 0 ? y / h : 0) + ")";
+      var cur = ""; ["ask", "dash", "how"].forEach(function (id) { var e = document.getElementById(id); if (e && e.getBoundingClientRect().top < window.innerHeight * 0.4) cur = id; });
+      links.forEach(function (a) { a.classList.toggle("act", a.getAttribute("href") === "#" + cur); });
+    }
+    window.addEventListener("scroll", onScroll, { passive: true }); onScroll();
+    if (!RM) window.addEventListener("mousemove", function (e) { glow.style.setProperty("--mx", e.clientX + "px"); glow.style.setProperty("--my", e.clientY + "px"); }, { passive: true });
+  }
+  function setTheme(t) { state.theme = t; COLORS = PALETTES[t] || PALETTES.light; document.documentElement.setAttribute("data-theme", t); store.set("ttd_theme", t); var m = document.querySelector('meta[name="theme-color"]'); if (m) m.content = t === "dark" ? "#08090B" : "#F5F6F9"; var st = document.querySelectorAll("#areaGrad stop"); for (var i = 0; i < st.length; i++) st[i].setAttribute("stop-color", COLORS[0]); if (state.data) paint(state.data, true); }
 
-  /* ---------- init ---------- */
   function init() {
-    $("#askForm").addEventListener("submit", function (e) {
-      e.preventDefault();
-      var q = $("#askInput").value.trim();
-      if (!q) { $("#askInput").focus(); return; }
-      ask(q);
-    });
-    $$("#chips .chip").forEach(function (b) {
-      b.addEventListener("click", function () {
-        $("#askInput").value = b.textContent.trim();
-        ask(b.textContent.trim());
-      });
-    });
-    $$("#filters .filter-btn").forEach(function (b) {
-      b.addEventListener("click", function () { loadPeriod(b.getAttribute("data-period")); });
-    });
-    $("#langBtn").addEventListener("click", toggleLang);
-    emptyAnswer();
-    reveal();
-    var rt;
-    window.addEventListener("resize", function () {
-      clearTimeout(rt);
-      rt = setTimeout(function () { if (state.data) paint(state.data); }, 220);
-    });
-    loadPeriod("all");
+    document.documentElement.setAttribute("data-theme", state.theme);
+    $("#askForm").addEventListener("submit", function (e) { e.preventDefault(); var q = $("#askInput").value.trim(); if (!q) { $("#askInput").focus(); return; } ask(q); });
+    $$("#filters .filter-btn").forEach(function (b) { b.addEventListener("click", function () { loadPeriod(b.getAttribute("data-period")); }); });
+    $$(".seg button").forEach(function (b) { b.addEventListener("click", function () { state.lang = b.getAttribute("data-lang"); store.set("ttd_lang", state.lang); applyLang(); }); });
+    $("#themeBtn").addEventListener("click", function () { setTheme(state.theme === "dark" ? "light" : "dark"); });
+    var rt; window.addEventListener("resize", function () { clearTimeout(rt); rt = setTimeout(function () { if (state.data) lineChart($("#chartTrend"), state.data.monthly); }, 220); });
+    chrome(); applyLang(); reveal(); loadPeriod("all");
   }
-
-  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);
-  else init();
+  window.__TTD = { composeAnswer: composeAnswer, state: state, setLang: function (l) { state.lang = l; } };
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
 })();
