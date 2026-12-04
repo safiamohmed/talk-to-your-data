@@ -1,0 +1,304 @@
+{
+  "name": "5 - Web API",
+  "nodes": [
+    {
+      "parameters": {
+        "path": "ttd-dashboard",
+        "responseMode": "responseNode",
+        "options": {
+          "allowedOrigins": "*"
+        }
+      },
+      "id": "2d6fe79d-e39f-476d-8a9d-893450d75df8",
+      "name": "Dashboard Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        352
+      ],
+      "webhookId": "be44b6bf-ad36-5b72-ae3b-b2274bdc14ab"
+    },
+    {
+      "parameters": {
+        "jsCode": "const q = ($('Dashboard Webhook').first().json.query || {});\nconst p = String(q.period || 'all');\nconst year = /^\\d{4}$/.test(p) ? p : null;\nconst where = year ? `status = 'completed' and order_year = ${year}` : `status = 'completed'`;\nreturn [{ json: { year, where } }];"
+      },
+      "id": "b28e8ee9-910d-47ea-8dcf-ecf4b262e8eb",
+      "name": "Build Filter",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        224,
+        352
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "select json_build_object(\n 'kpis', (select json_build_object(\n    'revenue', round(coalesce(sum(revenue),0)),\n    'orders', count(distinct order_id),\n    'items', coalesce(sum(quantity),0),\n    'customers', count(distinct customer_id),\n    'aov', round(coalesce(sum(revenue),0)/nullif(count(distinct order_id),0),1),\n    'margin', round(coalesce(sum(margin),0))\n  ) from v_sales where {{ $json.where }}),\n 'monthly', (select coalesce(json_agg(m order by m.month),'[]'::json) from (\n    select to_char(order_month,'YYYY-MM') as month, round(sum(revenue)) as revenue, count(distinct order_id) as orders\n    from v_sales where {{ $json.where }} group by 1) m),\n 'categories', (select coalesce(json_agg(c order by c.revenue desc),'[]'::json) from (\n    select category as name, round(sum(revenue)) as revenue from v_sales where {{ $json.where }} group by 1) c),\n 'channels', (select coalesce(json_agg(ch order by ch.revenue desc),'[]'::json) from (\n    select channel as name, round(sum(revenue)) as revenue from v_sales where {{ $json.where }} group by 1) ch),\n 'segments', (select coalesce(json_agg(s order by s.revenue desc),'[]'::json) from (\n    select segment as name, round(sum(revenue)) as revenue from v_sales where {{ $json.where }} group by 1) s),\n 'cities', (select coalesce(json_agg(ci order by ci.revenue desc),'[]'::json) from (\n    select city as name, round(sum(revenue)) as revenue from v_sales where {{ $json.where }} group by 1 order by 2 desc limit 10) ci),\n 'products', (select coalesce(json_agg(p order by p.revenue desc),'[]'::json) from (\n    select product_name as name, round(sum(revenue)) as revenue, sum(quantity) as units\n    from v_sales where {{ $json.where }} group by 1 order by 2 desc limit 10) p)\n) as dashboard",
+        "options": {}
+      },
+      "id": "5cb3524f-a097-4a50-b322-2d67d6711857",
+      "name": "Dashboard Query",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [
+        448,
+        352
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "d2t5yuwLCIOOIw9A",
+          "name": "Postgres account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const row = $input.first().json;\nlet d = row.dashboard;\nif (typeof d === 'string') { try { d = JSON.parse(d); } catch (e) { d = null; } }\nif (!d || !d.kpis) { throw new Error('dashboard payload is empty'); }\nd.updated_at = new Date().toISOString();\nd.source = 'live';\nreturn [{ json: { dashboard: d } }];"
+      },
+      "id": "ce762819-6f62-4a84-9862-aaa5a9ba1f92",
+      "name": "Shape Dashboard",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        672,
+        352
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $json }}",
+        "options": {}
+      },
+      "id": "1a5f4f38-1044-4e32-8f99-1318790a6efa",
+      "name": "Respond Dashboard",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        880,
+        352
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "ttd-ask",
+        "responseMode": "responseNode",
+        "options": {
+          "allowedOrigins": "*"
+        }
+      },
+      "id": "ec046b19-0d96-4a4a-b284-aedb4673e6d4",
+      "name": "Ask Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        608
+      ],
+      "webhookId": "b4289115-cd3f-51b4-8b8f-97aecadba9c3"
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "ijojZxhaLiQHhIDd",
+          "mode": "list",
+          "cachedResultUrl": "/workflow/ijojZxhaLiQHhIDd",
+          "cachedResultName": "2 - SQL & Guard"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "id": "ededfc72-f4d6-472b-86f4-df93b41d33a3",
+      "name": "Run SQL Workflow",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        448,
+        608
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const j = $input.first().json || {};\nlet payload = j.result_json !== undefined ? j.result_json : j;\nif (typeof payload === 'string') { try { payload = JSON.parse(payload); } catch (e) {} }\nreturn [{ json: payload }];"
+      },
+      "id": "cbe0b851-8a18-41df-b936-a552488e55b1",
+      "name": "Shape Answer",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        672,
+        608
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $json }}",
+        "options": {}
+      },
+      "id": "815062e8-ec1d-4a0e-b6f3-d1a72bc07eff",
+      "name": "Respond Answer",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        896,
+        608
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 5 · Web API للويب سايت\n\n**قبل ما تفعّلي:**\n1. `Dashboard Query`: credential **TTD Postgres Read-Only**\n2. `Run SQL Workflow`: اختاري workflow **2 - SQL & Guard**\n3. فعّلي الـ workflow (Active) وسيبي الـ Production URLs زي ما هي\n\n**الروابط:**\n- الداشبورد: `https://<n8n>/webhook/ttd-dashboard?period=all|2024|2025|2026`\n- الأسئلة: `POST https://<n8n>/webhook/ttd-ask` body: `{\"question\":\"...\"}`\n\nالـ CORS مفتوح (`*`) عشان الموقع يقدر ينده من الدومين بتاعه.",
+        "height": 300,
+        "width": 420,
+        "color": 5
+      },
+      "id": "e8d2c778-9854-4705-88f3-3669b4a59a70",
+      "name": "Setup Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "3280a4a4-70ab-44e7-811e-fa371517fc46",
+              "name": "question",
+              "value": "={{ $json.body.question }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        224,
+        608
+      ],
+      "id": "418c3bb2-711e-4461-ae17-952ff1309fe6",
+      "name": "Edit Fields"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Dashboard Webhook": {
+      "main": [
+        [
+          {
+            "node": "Build Filter",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Filter": {
+      "main": [
+        [
+          {
+            "node": "Dashboard Query",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Dashboard Query": {
+      "main": [
+        [
+          {
+            "node": "Shape Dashboard",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Shape Dashboard": {
+      "main": [
+        [
+          {
+            "node": "Respond Dashboard",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ask Webhook": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run SQL Workflow": {
+      "main": [
+        [
+          {
+            "node": "Shape Answer",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Shape Answer": {
+      "main": [
+        [
+          {
+            "node": "Respond Answer",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields": {
+      "main": [
+        [
+          {
+            "node": "Run SQL Workflow",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "ce5ce431-0a14-4f55-bb79-724e24fabe98",
+  "meta": {
+    "instanceId": "d625d0364020e88a493befe6bcb18fa845e13216ecbe4cdeb2fca41d518a25a0"
+  },
+  "nodeGroups": [],
+  "id": "DIXKKdxt7tUHfbDz",
+  "tags": []
+}
