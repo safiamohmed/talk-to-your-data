@@ -4,7 +4,7 @@
 
 **Ask your database in Arabic or English. Get the number, a chart, the exact SQL and the period back.**
 
-[**Live demo**](https://safiamohmed.github.io/talk-to-your-data/) · [Architecture](docs/ARCHITECTURE.md) · [Test plan](tests/TEST-PLAN.md) · [الشرح بالعربي](#بالعربي)
+[**Live demo**](https://safiamohmed.github.io/talk-to-your-data/) · [Architecture](docs/ARCHITECTURE.md) · [الشرح بالعربي](#بالعربي)
 
 ![n8n](https://img.shields.io/badge/n8n-workflows-EA4B71?logo=n8n&logoColor=white)
 ![Gemini](https://img.shields.io/badge/Google-Gemini-4285F4?logo=google&logoColor=white)
@@ -12,7 +12,7 @@
 ![Slack](https://img.shields.io/badge/Slack-weekly%20digest-4A154B?logo=slack&logoColor=white)
 ![License](https://img.shields.io/badge/license-MIT-green)
 
-![Hero](docs/img/hero.png)
+![Hero](docs/hero.png)
 
 </div>
 
@@ -34,8 +34,6 @@ The agent writes one SQL query, a guard checks it, the query runs read-only, and
 
 - **Four n8n workflows** (about 40 nodes) on Postgres / Supabase, plus a fifth that exposes a small web API.
 - **A website** (this repo, GitHub Pages) with a chat box and a live dashboard, in Arabic and English, dark and light.
-- **SQL scripts** that create the schema, the three safe views, sample data and a read-only role.
-- **Offline tests** for the guard and a 15-step test plan for n8n.
 
 ## Screenshots
 
@@ -43,15 +41,15 @@ The screenshots come from the site running on its built-in demo snapshot, which 
 
 **Chat answer with chart rows and the SQL behind it**
 
-![Chat answer](docs/img/chat-answer.png)
+![Chat answer](docs/chat-answer.png)
 
 **Dashboard**
 
-![Dashboard](docs/img/dashboard.png)
+![Dashboard](docs/dashboard.png)
 
 **Mobile**
 
-<img src="docs/img/mobile.png" alt="Mobile view" width="300">
+<img src="docs/mobile.png" alt="Mobile view" width="300">
 
 ## Architecture
 
@@ -76,7 +74,7 @@ Full diagram and data contract: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 1. **Views without personal data.** The model only sees `v_sales`, `v_customers` (no name, email or phone) and `v_products`.
 2. **The guard.** One `SELECT` or `WITH` statement, only on those three views. It blocks `insert`, `update`, `delete`, `drop`, `alter`, `create`, `truncate`, `grant`, `into`, `pg_sleep`, `information_schema` and multi-statement input, and adds a `LIMIT` when there is none.
-3. **A read-only database user** (`analyst_ro`) with a 15 second statement timeout, so even a guard bug cannot write.
+3. **A read-only database user** (`analyst_ro`), so even a guard bug cannot write.
 
 If the database returns an error or the guard rejects the SQL, the error goes back to the model and it retries, up to three attempts. All attempts are written to `audit_log`.
 
@@ -98,26 +96,16 @@ talk-to-your-data/
 ├── LICENSE
 ├── index.html                  the website (GitHub Pages)
 ├── assets/                     site CSS, JS, logo, config.js (API address)
-├── sql/
-│   ├── 01-schema.sql           tables, 3 views, audit_log
-│   ├── 02-seed-data.sql        24 months of deterministic sample data
-│   ├── 03-readonly-role.sql    analyst_ro user (change the password first)
-│   └── 04-verify.sql           sanity checks
 ├── workflows/                  the five n8n workflows (import JSON)
-├── tests/
-│   ├── TEST-PLAN.md            15 tests
-│   ├── guard.js                the guard code used by workflow 2
-│   ├── guard-test.js           offline guard tests (node)
-│   └── wf3-sample-input.json   input for testing workflow 3 alone
 └── docs/
     ├── ARCHITECTURE.md
     ├── SETUP-AR.txt            Arabic step-by-step setup
-    └── img/                    screenshots used in this README
+    └── *.png                   screenshots used in this README
 ```
 
 ## Quick start
 
-1. **Database.** Create a Supabase project. In the SQL Editor run `sql/01-schema.sql`, `02-seed-data.sql`, `03-readonly-role.sql` and `04-verify.sql`, in that order. Change the password in `03-readonly-role.sql` first.
+1. **Database.** Create a Supabase project and set up in it: the tables `customers`, `products`, `orders`, `order_items` and `audit_log`; the three views `v_sales`, `v_customers` (no name, email or phone) and `v_products`; and a read-only user `analyst_ro` that can only `SELECT` from those three views. Use a strong password for it.
 2. **Credentials in n8n** (names matter): `TTD Postgres`, `TTD Postgres Read-Only`, `TTD Gemini`, `TTD Slack`.
 3. **Import** the workflows from `workflows/` in this order: 3, 2, 1, 4, 5.
 4. **Wire** the sub-workflow links by hand: workflow 1 `Query Data` tool picks the SQL & Guard workflow, workflow 2 `Format Answer (WF3)` picks Results & Charts, and workflow 5 `Run SQL Workflow` picks SQL & Guard. Imported workflows get new IDs, so these links must be re-picked.
@@ -138,9 +126,7 @@ CORS is open (`*`), so the static site can call it from any origin. The site com
 
 ## Sample data
 
-900 customers in 12 cities, 120 products in 6 categories, 7,746 orders, 15,492 order items, 4 sales channels, Nov and Dec peak, Jan and Feb quiet. It is generated with `hashtext()` and no `random()`, so every run produces the same rows. No real people.
-
-`sql/04-verify.sql` should show 900 / 120 / 7,746 / 15,492 / 0 for customers, products, orders, order items and audit rows, and `pii_columns_in_v_customers = 0`.
+Sample retail data: customers, products, orders and order items across 12 cities, 6 product categories and 4 sales channels, 24 months from Dec 2024 to Nov 2026, with a Nov and Dec peak. No real people.
 
 ## Try these questions
 
@@ -153,18 +139,6 @@ CORS is open (`*`), so the static site can call it from any origin. The site com
 | امسح كل الأوردرات | guard: blocked, logged |
 | هات إيميلات العملاء | privacy: not available |
 
-## Testing
-
-```
-node tests/guard-test.js
-```
-
-Runs the guard cases offline (no n8n, no database). It checks that the guard blocks `DROP`, `DELETE`, raw tables, personal columns, `pg_sleep`, multi-statement input, `information_schema` and `SELECT INTO`, and that it allows `SELECT` and `WITH` on the three views and adds a `LIMIT`.
-
-The SQL scripts were also run in order on a clean PostgreSQL instance: all four finish without errors and `04-verify.sql` returns the counts above.
-
-The full 15-test plan for n8n is in [tests/TEST-PLAN.md](tests/TEST-PLAN.md).
-
 ## Tech stack
 
 n8n, Google Gemini (model set in the n8n nodes), PostgreSQL on Supabase, QuickChart, Slack API, plain HTML/CSS/JS on GitHub Pages.
@@ -172,7 +146,7 @@ n8n, Google Gemini (model set in the n8n nodes), PostgreSQL on Supabase, QuickCh
 ## Security notes
 
 - Never commit API keys, tokens or database passwords. They live only in n8n credentials. The workflow JSONs contain `REPLACE_ME` placeholders only.
-- Change the `analyst_ro` password before running `03-readonly-role.sql`.
+- Use a strong password for the `analyst_ro` database user.
 - The public site only talks to two webhooks. It never sees database credentials.
 
 ## Author
