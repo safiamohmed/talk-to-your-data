@@ -157,35 +157,31 @@
   }
 
   /* ---------- hero mini chat ---------- */
-  var heroTimer;
+  var heroLoop;
   function heroChat() {
-    clearTimeout(heroTimer);
-    var q = $("#mcQ"), typing = $("#mcTyping"), body = $("#mcBody");
-    var D = demoSlice("2026");
-    var P = (D.products || []).slice(0, 5);
-    var names = P.map(function (p) { return nameOf("prods", p.name); });
-    var line = state.lang === "en"
-      ? names[0] + " leads with " + compact(P[0].revenue) + " EGP, followed by " + names[1] + " and " + names[2] + "."
-      : names[0] + " في المقدمة بإيراد " + compact(P[0].revenue) + " جنيه، وبعده " + names[1] + " و" + names[2] + ".";
-    var meta = "SELECT … · 5 " + T("rows") + " · 2026";
-    var text = T("q_mini");
-    body.classList.remove("show"); typing.style.display = "flex"; body.innerHTML = ""; q.textContent = "";
-    var i = 0;
-    function typeQ() {
-      if (RM) { q.textContent = text; showA(); return; }
-      q.textContent = text.slice(0, ++i);
-      if (i < text.length) heroTimer = setTimeout(typeQ, 32); else heroTimer = setTimeout(showA, 700);
+    var box = $("#miniChat"); if (!box) return;
+    clearTimeout(heroLoop);
+    var old = box.querySelector(".hv"); if (old) old.remove();
+    Array.prototype.slice.call(box.children).forEach(function (c) { if (!c.classList.contains("mc-head")) c.style.display = "none"; });
+    var H = [70, 86, 78, 100, 94, 118, 110, 138, 128, 160, 152, 188], X0 = 34, STEP = 29, BASE = 250, bw = 16, i;
+    var pts = H.map(function (h, k) { return [X0 + k * STEP + bw / 2, BASE - h - 16]; });
+    var svg = '<svg viewBox="0 0 400 290" role="img" aria-label="' + (state.lang === "ar" ? "رسم توضيحي لنمو الإيراد" : "Illustration of revenue growth") + '">';
+    [0, 1, 2, 3].forEach(function (g) { var y = BASE - g * 66 + .5; svg += '<line class="hg" x1="26" x2="384" y1="' + y + '" y2="' + y + '"/>' + (g ? '<text class="ht" x="20" y="' + (y + 3) + '" text-anchor="end">' + g + 'M</text>' : '<text class="ht" x="20" y="' + (y + 3) + '" text-anchor="end">0</text>'); });
+    H.forEach(function (h, k) { svg += '<rect class="bar' + (k === H.length - 1 ? " last" : "") + '" style="--d:' + (k * 80) + 'ms" x="' + (X0 + k * STEP) + '" y="' + (BASE - h) + '" width="' + bw + '" height="' + h + '" rx="3"/>'; });
+    var d = smoothPath(pts);
+    svg += '<path class="hl" pathLength="1" d="' + d + '"/>';
+    [2, 5, 8].forEach(function (k, n) { svg += '<circle class="nd" style="--d:' + (1500 + k * 170) + 'ms" cx="' + pts[k][0] + '" cy="' + pts[k][1] + '" r="3.5"/>'; });
+    var pk = pts[pts.length - 1];
+    svg += '<circle class="pr" cx="' + pk[0] + '" cy="' + pk[1] + '" r="5"/><circle class="pd" cx="' + pk[0] + '" cy="' + pk[1] + '" r="4.5"/>';
+    svg += '<g class="pc" transform="translate(' + (pk[0] - 72) + ',' + (pk[1] - 40) + ')"><rect width="58" height="22" rx="6"/><text x="29" y="15" text-anchor="middle">+18%</text></g>';
+    svg += '</svg>';
+    var wrap = document.createElement("div"); wrap.className = "hv"; wrap.innerHTML = svg; box.appendChild(wrap);
+    if (RM) { wrap.className = "hv still"; return; }
+    function cycle() {
+      wrap.className = "hv"; void wrap.offsetWidth; wrap.className = "hv run";
+      heroLoop = setTimeout(function () { wrap.className = "hv run fade"; heroLoop = setTimeout(cycle, 800); }, 7600);
     }
-    function showA() {
-      typing.style.display = "none";
-      var max = P[0].revenue;
-      var top = P.slice(0, 4);
-      body.innerHTML = '<div class="mc-line">' + esc(line) + '</div><ol class="mc-rank">' + top.map(function (it, k) { return '<li><span class="n">0' + (k + 1) + '</span><span class="nm">' + esc(names[k]) + '</span><b>' + compact(it.revenue) + '</b><i style="--w:0%"></i></li>'; }).join("") + '</ol><div class="mc-meta">' + meta + "</div>";
-      body.classList.add("show");
-      var bars = $$(".mc-rank li i", body);
-      requestAnimationFrame(function () { bars.forEach(function (b, k) { setTimeout(function () { b.style.setProperty("--w", Math.round(top[k].revenue / max * 100) + "%"); }, k * 90); }); });
-    }
-    typeQ();
+    cycle();
   }
 
   /* ---------- charts ---------- */
