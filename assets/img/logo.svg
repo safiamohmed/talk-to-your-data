@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="Talk to Your Data">
+  <defs>
+    <linearGradient id="ttdGold" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#FFD97A"/>
+      <stop offset="0.55" stop-color="#F5B942"/>
+      <stop offset="1" stop-color="#E08A1E"/>
+    </linearGradient>
+    <linearGradient id="ttdInk" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#0B1220"/>
+      <stop offset="1" stop-color="#16233A"/>
+    </linearGradient>
+  </defs>
+  <rect x="1" y="1" width="62" height="62" rx="18" fill="url(#ttdGold)"/>
+  <rect x="1" y="1" width="62" height="62" rx="18" fill="none" stroke="#ffffff" stroke-opacity="0.35" stroke-width="1"/>
+  <g fill="url(#ttdInk)">
+    <rect x="14" y="35" width="7.5" height="14" rx="2.4"/>
+    <rect x="28.2" y="27" width="7.5" height="22" rx="2.4"/>
+    <rect x="42.4" y="19" width="7.5" height="30" rx="2.4"/>
+  </g>
+  <path d="M14 25.5 L22 20.5 L30 23.5 L40 13.5" fill="none" stroke="#0B1220" stroke-opacity="0.85" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="40" cy="13.5" r="3.6" fill="#0B1220"/>
+  <circle cx="40" cy="13.5" r="1.5" fill="#7CF0C6"/>
+</svg>
