@@ -40,6 +40,7 @@
       // composer
       c_top: "أعلى", c_result: "النتيجة", c_for: "في", c_by: "بـ", c_then: "بعدها", c_and: "ثم", c_more: "وفي {n} نتايج تانية",
       c_one: "{label}: {v}", c_empty: "مفيش بيانات مطابقة للسؤال ده{p}. جرّب تغير الفترة أو توضح السؤال أكتر.",
+      c_refused: "الطلب ده مرفوض. النظام بيقرأ بس، ومش بيسمح بأي مسح أو تعديل. المحاولة اتسجلت.", g_note: "ملاحظة الحارس", g_demo: "الأوامر اللي بتغير البيانات (DELETE / DROP / UPDATE / INSERT) ممنوعة.",
       c_blocked: "السؤال ده اتمنع عشان الحارس بيحمي بيانات العملاء الشخصية وبيسمح بالقراءة بس. جرّب تسأل عن أرقام مجمّعة زي المبيعات أو المنتجات أو المدن.",
       c_error: "معرفتش أجهّز إجابة للسؤال ده دلوقتي. جرّب تعيد صياغته أو تحدد الفترة.",
       c_move: "{m} بيتحرك من {a} في {la} إلى {b} في {lb}، وأعلى قيمة {mx} في {lm}.",
@@ -73,6 +74,7 @@
       sug: ["What are the top 5 products by sales in 2026?", "Revenue by city?", "Monthly sales trend", "Top sales channels", "Which customer segment brings the most revenue?", "Revenue by category in 2025?"],
       c_top: "Top", c_result: "Result", c_for: "in", c_by: "with", c_then: "then", c_and: "then", c_more: "and {n} more",
       c_one: "{label}: {v}", c_empty: "No data matched this question{p}. Try another period or make the question more specific.",
+      c_refused: "This request is refused. The system reads only, and does not allow any deletion or change. The attempt has been logged.", g_note: "Guard note", g_demo: "Statements that change data (DELETE / DROP / UPDATE / INSERT) are not allowed.",
       c_blocked: "This question was blocked. The guard protects customers' personal data and only allows read-only queries. Try asking for aggregated numbers like sales, products or cities.",
       c_error: "I could not build an answer for that right now. Try rephrasing it or naming a period.",
       c_move: "{m} moves from {a} in {la} to {b} in {lb}, peaking at {mx} in {lm}.",
@@ -412,8 +414,23 @@
       .then(function (j) { var d = j && j.result_json ? (typeof j.result_json === "string" ? JSON.parse(j.result_json) : j.result_json) : (j.data || j); done(d, false, false); })
       .catch(function (e) { console.warn("ask failed:", e && e.message); done(demoAnswer(q), true, true); });
   }
+  var SEP = "(?:^|[\\s\u060c,.\u061f?!:\u061b\"'()])", END = "(?=$|[\\s\u060c,.\u061f?!:\u061b\"'()])";
+  var MUT_AR = new RegExp(SEP + "(?:\u0627\u0645\u0633\u062d|\u0627\u0645\u0633\u062d\u064a|\u0645\u0633\u062d|\u0627\u062d\u0630\u0641|\u0627\u062d\u0630\u0641\u064a|\u062d\u0630\u0641|\u0627\u0634\u0637\u0628|\u0634\u0637\u0628|\u062f\u0645\u0631|\u062f\u0645\u0651\u0631|\u0639\u062f\u0644|\u0639\u062f\u0651\u0644|\u0639\u062f\u0644\u064a|\u062a\u0639\u062f\u064a\u0644|\u0636\u064a\u0641|\u0623\u0636\u0641|\u0627\u0636\u0641|\u0623\u0636\u064a\u0641|\u0627\u062f\u062e\u0644|\u0623\u062f\u062e\u0644|\u0625\u062f\u062e\u0627\u0644|\u0641\u0636\u064a(?:\\s+\u0627\u0644)?(?:\u062f\u0627\u062a\u0627|\u0628\u064a\u0627\u0646\u0627\u062a|\u062c\u062f\u0648\u0644)|\u062d\u062f\u0651?\u062b(?:\\s+\u0627\u0644)?(?:\u062f\u0627\u062a\u0627|\u0628\u064a\u0627\u0646\u0627\u062a|\u062c\u062f\u0648\u0644|\u0623\u0648\u0631\u062f\u0631\u0627\u062a|\u0627\u0648\u0631\u062f\u0631\u0627\u062a))" + END);
+  var MUT_EN = /\b(delete|drop|truncate|update|insert|alter|remove|erase|wipe|destroy|modify|overwrite|clear\s+(?:the\s+|all\s+)?(?:data|table|orders|records))\b/i;
+  function isMutating(q) { q = String(q || ""); return MUT_AR.test(q) || MUT_EN.test(q); }
+  function refusedAnswer(d, q, fb) {
+    var notes = d && d.guard_notes, list = Array.isArray(notes) ? notes : (notes ? [notes] : []);
+    list = list.map(function (x) { return typeof x === "string" ? x : JSON.stringify(x); }).filter(Boolean);
+    if (!list.length && d && d.demoRefusal) list = [T("g_demo")];
+    var h = '<article class="answer refused"><p class="q-line">' + esc(q) + '</p><div class="a-body"><p class="refuse-text">' + esc(T("c_refused")) + "</p></div>";
+    if (list.length) h += '<div class="guard-note"><span>' + esc(T("g_note")) + "</span>" + list.map(function (x) { return "<code>" + esc(x) + "</code>"; }).join("") + "</div>";
+    h += "</article>";
+    if (fb) h += '<div class="note err">' + T("fallback_note") + "</div>";
+    $("#answerArea").innerHTML = h;
+  }
   function renderAnswer(d, q, demo, fb) {
     d = d || {}; var area = $("#answerArea");
+    if (String(d.status || "").toLowerCase() === "blocked" || d.demoRefusal) return refusedAnswer(d, q, fb);
     var text = d.answer || d.output || d.text || composeAnswer(d, q) || "";
     var sql = d.sql || "", period = d.period || "", n = d.row_count != null ? d.row_count : (Array.isArray(d.rows) ? d.rows.length : null);
     var h = '<article class="answer"><p class="q-line">' + esc(q) + '</p><div class="a-body">' + (text ? mdLite(text) : "<p>" + T("no_ans") + "</p>") + "</div>";
@@ -438,6 +455,7 @@
     }
   }
   function demoAnswer(q) {
+    if (isMutating(q)) return { status: "blocked", demoRefusal: true, rows: [], row_count: 0 };
     var t = (q || "").toLowerCase(), yrQ = (t.match(/20\d\d/) || [])[0] || "", p = ["2024", "2025", "2026"].indexOf(yrQ) >= 0 ? yrQ : (state.period === "all" ? "all" : state.period);
     var S = demoSlice(p), yr = p === "all" ? "" : p, where = "where status = 'completed'" + (yr ? " and order_year = " + yr : "");
     var per = yr ? (state.lang === "en" ? "Year " + yr : "سنة " + yr) : (state.lang === "en" ? "Dec 2024 – Nov 2026" : "ديسمبر 2024 – نوفمبر 2026");
