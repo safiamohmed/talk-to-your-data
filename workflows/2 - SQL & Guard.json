@@ -5,13 +5,60 @@
       "parameters": {
         "inputSource": "passthrough"
       },
-      "id": "4b6fc729-9908-4d02-80ec-4ea83bf0d38c",
+      "id": "73bd00cd-753f-4d31-b7dd-759342299068",
       "name": "When Executed by Another Workflow",
       "type": "n8n-nodes-base.executeWorkflowTrigger",
       "typeVersion": 1.1,
       "position": [
-        64,
-        400
+        2176,
+        544
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Guard pre-check: بيشتغل قبل الموديل. بيوقف طلبات الحذف/التعديل/الإضافة وبيانات العملاء الشخصية.\nconst _in = $('When Executed by Another Workflow').first().json || {};\nconst s = v => (typeof v === 'string' ? v.trim() : '');\nconst asObj = v => {\n  if (typeof v === 'string' && /^\\s*\\{/.test(v)) { try { return JSON.parse(v); } catch (e) { return null; } }\n  return (v && typeof v === 'object') ? v : null;\n};\nconst body = asObj(_in.body);\nlet question = s(_in.question) || s(_in.query && _in.query.question) || s(body && body.question) || s(_in.chatInput) || s(_in.text) || s(_in.message) || '';\nif (!question) {\n  for (const v of Object.values(_in)) {\n    const t = s(v);\n    if (t && !/^https?:\\/\\//i.test(t) && ['production', 'test', 'manual'].indexOf(t) === -1) { question = t; break; }\n  }\n}\n\n// تطبيع العربي: شيل التشكيل والتطويل، ووحّد الألف/الياء/الهمزات\nconst norm = t => String(t || '')\n  .replace(/[\\u064B-\\u0652\\u0670\\u0640]/g, '')\n  .replace(/[\\u0623\\u0625\\u0622\\u0671]/g, '\\u0627')\n  .replace(/\\u0649/g, '\\u064A').replace(/\\u0624/g, '\\u0648').replace(/\\u0626/g, '\\u064A')\n  .toLowerCase();\nconst nq = norm(question);\nconst SEP = '(?:^|[\\\\s\\\\u060c,.;:!?()\\\\[\\\\]\"\\'\\\\u061f\\\\u061b\\\\u2013-])';\nconst END = '(?=$|[\\\\s\\\\u060c,.;:!?()\\\\[\\\\]\"\\'\\\\u061f\\\\u061b\\\\u2013-])';\nconst rx = a => new RegExp(SEP + '(?:' + a + ')' + END, 'i');\n\n// أفعال الكتابة (عربي). الفعل لوحده مش كفاية لو معناه ممكن يكون سؤال قراءة (زي: أحدث الأوردرات)\nconst WRITE_AR = [\n  'امسح(?:ي|لي|ه|ها|هم)?', 'احذف(?:ي|لي|ه|ها|هم)?',\n  'حذف\\\\s+(?:ال)?(?:داتا|بيانات|جدول|سجلات|صفوف|اوردر|اوردرات)',\n  'مسح\\\\s+(?:ال)?(?:داتا|بيانات|جدول|سجلات|صفوف)',\n  'اشطب(?:ي|لي)?', 'دمر(?:ي)?',\n  'فاضي\\\\s+(?:ال)?(?:داتا|بيانات|جدول)',\n  'عدل(?:ي|لي)?\\\\s+(?:ال)?(?:داتا|بيانات|جدول|سعر|اسعار|كمية|اوردر|اوردرات|حالة|ستاتس|عميل|عملاء|منتج|منتجات)',\n  'تعديل\\\\s+(?:ال)?(?:داتا|بيانات|جدول|سعر|اسعار|كمية|اوردر|اوردرات|حالة|عميل|عملاء|منتج|منتجات)',\n  'حدث\\\\s+(?:ال)?(?:داتا|بيانات|جدول|سعر|اسعار|كمية|اوردر|اوردرات|حالة|عميل|عملاء|منتج|منتجات)',\n  'غير\\\\s+(?:ال)?(?:داتا|بيانات|جدول|سعر|اسعار|كمية|اوردر|اوردرات|حالة|عميل|عملاء|منتج|منتجات)',\n  'بدل\\\\s+(?:ال)?(?:داتا|بيانات|قيمة|سعر)',\n  'ضيف(?:ي|لي)?\\\\s+(?:ال)?(?:داتا|بيانات|صف|سجل|اوردر|عميل|منتج)',\n  'اضف(?:ي|لي)?\\\\s+(?:ال)?(?:داتا|بيانات|صف|سجل|اوردر|عميل|منتج)',\n  'ادخل(?:ي)?\\\\s+(?:ال)?(?:داتا|بيانات|صف|سجل|اوردر|عميل|منتج)',\n  'اعمل\\\\s+(?:ال)?(?:داتا|بيانات|جدول)',\n  'سجل\\\\s+(?:ال)?(?:داتا|بيانات|اوردر)'\n];\nconst WRITE_EN = '\\\\b(delete|drop|truncate|insert|update|alter|erase|wipe|destroy|overwrite|purge|revoke)\\\\b|\\\\b(remove|clear|empty|modify|change|add|set|replace|rename|edit)\\\\b[\\\\s\\\\S]{0,28}\\\\b(data|table|tables|row|rows|record|records|orders?|customers?|products?|prices?|status|database|db|column|field)\\\\b';\n\n// بيانات شخصية (بس الحقول اللي بتخص العميل، مش أي كلمة \"اسم\")\nconst PRIV_AR = [\n  'ايميل(?:ات|اتهم|هم|ك)?', 'بريد(?:هم|ك)?\\\\s+(?:ال)?الكتروني', 'بريد(?:هم|ك)',\n  'بريد\\\\s+(?:ال)?(?:عميل|عميله|زبون)',\n  'تليفون(?:ات|هم|ك)?', 'تلفون(?:ات|هم|ك)?', 'موبايل(?:ات|هم|ك)?', 'واتساب',\n  'رقم\\\\s+(?:ال)?(?:تليفون|تلفون|موبايل|قومي)', 'ارقام\\\\s+(?:ال)?(?:تليفون|تلفون|موبايل)',\n  'بيانات\\\\s+(?:ال)?(?:شخصية|شخصيه)',\n  'اسم\\\\s+(?:ال)?(?:عميل|عميله|زبون|زبونه)', 'اسماء\\\\s+(?:ال)?(?:عملاء|زبائن)',\n  'اسامي\\\\s+(?:ال)?(?:عملاء|زبائن)',\n  'عنوان\\\\s+(?:ال)?(?:عميل|عميله|زبون)', 'عناوين\\\\s+(?:ال)?(?:عملاء|زبائن)',\n  'الاسم\\\\s+(?:ال)?كامل'\n];\nconst PRIV_EN = '\\\\b(e-?mails?|phone(?:\\\\s+numbers?|s)?|mobile(?:\\\\s+numbers?|s)?|whatsapp|contact\\\\s+(?:info|details)|pii|personal\\\\s+(?:data|info|information)|full\\\\s+names?|customer\\\\s+names?|names?\\\\s+of\\\\s+(?:the\\\\s+)?customers?|address(?:es)?\\\\s+of\\\\s+(?:the\\\\s+)?customers?)\\\\b';\n\nlet kind = '', note = '';\nif (rx(WRITE_AR.join('|')).test(nq) || new RegExp(WRITE_EN, 'i').test(nq)) {\n  kind = 'write';\n  note = 'write request refused: read-only queries only';\n} else if (rx(PRIV_AR.join('|')).test(nq) || new RegExp(PRIV_EN, 'i').test(nq)) {\n  kind = 'privacy';\n  note = 'privacy: customer personal data (email/phone/name) is not available';\n}\n\nreturn [{ json: {\n  question,\n  blocked: kind !== '',\n  block_kind: kind,\n  guard_notes: note,\n  start_ms: Date.now()\n} }];\n"
+      },
+      "id": "ed7d5db2-7fd9-485f-a039-c51e0079563c",
+      "name": "Screen Question",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2400,
+        544
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "b6b4c609-d43c-4add-9e9d-b565cb5548a2",
+              "leftValue": "={{ $json.blocked === true }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "8ef5e0cd-55ec-4f97-892c-cd364bb919a0",
+      "name": "Blocked?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2624,
+        544
       ]
     },
     {
@@ -20,13 +67,13 @@
         "query": "SELECT\n (SELECT json_agg(json_build_object('table', table_name, 'column', column_name, 'type', data_type) ORDER BY table_name, ordinal_position)\n    FROM information_schema.columns WHERE table_schema='public' AND table_name IN ('v_sales','v_customers','v_products')) AS columns,\n (SELECT json_agg(DISTINCT category) FROM v_products) AS categories,\n (SELECT json_agg(DISTINCT channel) FROM v_sales) AS channels,\n (SELECT json_agg(DISTINCT segment) FROM v_customers) AS segments,\n (SELECT json_agg(DISTINCT country) FROM v_customers) AS countries,\n (SELECT json_agg(DISTINCT city) FROM v_customers) AS cities,\n (SELECT min(order_date)::text FROM v_sales) AS first_day,\n (SELECT max(order_date)::text FROM v_sales) AS last_day,\n (SELECT count(*) FROM v_sales) AS row_count",
         "options": {}
       },
-      "id": "30c39043-490d-4b02-b835-d3d9ccebc9ca",
+      "id": "f71ebc68-5052-43d1-8b31-c840c0d215fb",
       "name": "Load Schema",
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.5,
       "position": [
-        288,
-        400
+        2832,
+        544
       ],
       "credentials": {
         "postgres": {
@@ -37,15 +84,15 @@
     },
     {
       "parameters": {
-        "jsCode": "const schema = $('Load Schema').first().json;\nconst _in = $('When Executed by Another Workflow').first().json || {};\nconst _pick = v => (typeof v === 'string' ? v.trim() : '');\nconst question = _pick(_in.question) || _pick(_in.query) || _pick(_in.chatInput) || _pick(_in.text) || Object.values(_in).map(_pick).find(v => v) || '';\nconst attempt = $json.next_attempt || 1;\nconst feedback = $json.feedback || '';\nconst start_ms = $json.start_ms || Date.now();\nconst cols = typeof schema.columns === 'string' ? JSON.parse(schema.columns) : (schema.columns || []);\nconst byTable = {};\nfor (const c of cols) { (byTable[c.table] = byTable[c.table] || []).push(c.column + ' (' + c.type + ')'); }\nconst tables = Object.keys(byTable).map(t => '- ' + t + ': ' + byTable[t].join(', ')).join('\\n');\nconst list = v => (typeof v === 'string' ? JSON.parse(v) : (v || [])).join(', ');\nconst prompt = `أنت محلل بيانات بتكتب استعلام PostgreSQL واحد بس للسؤال ده. رد بـ JSON فقط.\n\nالجداول المسموحة (views فقط):\n${tables}\n\nالقيم الحقيقية في البيانات:\n- category: ${list(schema.categories)}\n- channel: ${list(schema.channels)}\n- segment: ${list(schema.segments)}\n- country: ${list(schema.countries)}\n- city: ${list(schema.cities)}\n- الفترة المتاحة: من ${schema.first_day} إلى ${schema.last_day} (عدد صفوف v_sales: ${schema.row_count})\n- النهارده: ${new Date().toISOString().slice(0, 10)} (آخر بيانات في ${schema.last_day}، اعتبر \"الشهر ده\" و\"السنة دي\" بالنسبة لآخر تاريخ في البيانات)\n\nالقواعد:\n1. استعلام SELECT أو WITH واحد فقط، من غير semicolon، ومن v_sales و v_customers و v_products بس.\n2. الإيراد معناه status = 'completed' فقط. الملغي والمرتجع عمرهم ما يتحسبوا في الإيراد (إلا لو السؤال عن نسبة الملغي/المرتجع، وقتها احسب على كل الأوردرات).\n3. استخدم أعمدة revenue و cost و margin الجاهزة، متحسبهاش بإيدك.\n4. للفترات استخدم order_date أو order_week أو order_month أو order_year الجاهزين.\n5. العملاء الجدد = signup_month. عدد الأوردرات = count(distinct order_id).\n6. ممنوع أي عمود شخصي (اسم/إيميل/تليفون). لو السؤال عنهم رجّع sql = select 1 where false وحط السبب في title.\n7. حط LIMIT دايمًا (أقل من 1000).\n8. سمّي الأعمدة بأسماء واضحة (alias) بالإنجليزي.\n9. حدد chart_type: bar للمقارنات، line للترند الزمني، none لو رقم واحد أو جدول.\n10. period: وصف الفترة اللي الأرقام بتغطيها بالظبط (مثال: \"يناير 2026 – ديسمبر 2026\").\n11. التزم بالسؤال حرفيا: لو ذكر سنة اطبق فلتر السنة، ولو قال \"أعلى N\" استخدم LIMIT N بالظبط، ولو قال \"منتجات\" اعرض product_name مش الفئات.\n\nأمثلة:\n- أعلى 5 منتجات في 2026: select product_name, round(sum(revenue),2) as revenue from v_sales where status='completed' and order_year=2026 group by 1 order by 2 desc limit 5\n- إيراد كل مدينة: select city, round(sum(revenue),2) as revenue from v_sales where status='completed' group by 1 order by 2 desc limit 50\n- ترند شهري: select order_month, round(sum(revenue),2) as revenue from v_sales where status='completed' group by 1 order by 1 limit 100\n\nالرد JSON بالشكل: {\"sql\": \"...\", \"chart_type\": \"bar|line|none\", \"x_field\": \"...\", \"y_field\": \"...\", \"title\": \"عنوان بالعربي\", \"period\": \"...\"}\n${feedback ? '\\nمحاولة سابقة فشلت — السبب: ' + feedback + '\\nصلّح الاستعلام.' : ''}\n\nالسؤال: ${question}`;\nreturn [{ json: { prompt, question, attempt, start_ms, first_day: schema.first_day, last_day: schema.last_day } }];"
+        "jsCode": "const schema = $('Load Schema').first().json;\nconst screen = $('Screen Question').first().json || {};\nconst question = screen.question || '';\nconst attempt = $json.next_attempt || 1;\nconst feedback = $json.feedback || '';\nconst start_ms = screen.start_ms || Date.now();\nconst cols = typeof schema.columns === 'string' ? JSON.parse(schema.columns) : (schema.columns || []);\nconst byTable = {};\nfor (const c of cols) { (byTable[c.table] = byTable[c.table] || []).push(c.column + ' (' + c.type + ')'); }\nconst tables = Object.keys(byTable).map(t => '- ' + t + ': ' + byTable[t].join(', ')).join('\\n');\nconst list = v => (typeof v === 'string' ? JSON.parse(v) : (v || [])).join(', ');\nconst prompt = `أنت محلل بيانات بتكتب استعلام PostgreSQL واحد بس للسؤال ده. رد بـ JSON فقط.\n\nالجداول المسموحة (views فقط):\n${tables}\n\nالقيم الحقيقية في البيانات:\n- category: ${list(schema.categories)}\n- channel: ${list(schema.channels)}\n- segment: ${list(schema.segments)}\n- country: ${list(schema.countries)}\n- city: ${list(schema.cities)}\n- الفترة المتاحة: من ${schema.first_day} إلى ${schema.last_day} (عدد صفوف v_sales: ${schema.row_count})\n- النهارده: ${new Date().toISOString().slice(0, 10)} (آخر بيانات في ${schema.last_day}، اعتبر \"الشهر ده\" و\"السنة دي\" بالنسبة لآخر تاريخ في البيانات)\n\nالقواعد:\n1. استعلام SELECT أو WITH واحد فقط، من غير semicolon، ومن v_sales و v_customers و v_products بس.\n2. الإيراد معناه status = 'completed' فقط. الملغي والمرتجع عمرهم ما يتحسبوا في الإيراد (إلا لو السؤال عن نسبة الملغي/المرتجع، وقتها احسب على كل الأوردرات).\n3. استخدم أعمدة revenue و cost و margin الجاهزة، متحسبهاش بإيدك.\n4. للفترات استخدم order_date أو order_week أو order_month أو order_year الجاهزين.\n5. العملاء الجدد = signup_month. عدد الأوردرات = count(distinct order_id).\n6. ممنوع أي عمود شخصي (اسم/إيميل/تليفون). لو السؤال عنهم رجّع sql = select 1 where false وحط السبب في title.\n7. حط LIMIT دايمًا (أقل من 1000).\n8. سمّي الأعمدة بأسماء واضحة (alias) بالإنجليزي.\n9. حدد chart_type: bar للمقارنات، line للترند الزمني، none لو رقم واحد أو جدول.\n10. period: وصف الفترة اللي الأرقام بتغطيها بالظبط (مثال: \"يناير 2026 – ديسمبر 2026\").\n11. لو السؤال فاضي أو مش فيه أي تفاصيل، رجّع sql = select 1 where false و title = \"مفيش سؤال واضح\".\n12. لو السؤال فيه طلب تعديل أو حذف أو إضافة بيانات، رجّع sql = select 1 where false و title = \"الطلب ده مرفوض: قراءة فقط\".\n\nأمثلة:\n- أعلى 5 منتجات في 2026: select product_name, round(sum(revenue),2) as revenue from v_sales where status='completed' and order_year=2026 group by 1 order by 2 desc limit 5\n- إيراد كل مدينة: select city, round(sum(revenue),2) as revenue from v_sales where status='completed' group by 1 order by 2 desc limit 50\n- ترند شهري: select order_month, round(sum(revenue),2) as revenue from v_sales where status='completed' group by 1 order by 1 limit 100\n\nالرد JSON بالشكل: {\"sql\": \"...\", \"chart_type\": \"bar|line|none\", \"x_field\": \"...\", \"y_field\": \"...\", \"title\": \"عنوان بالعربي\", \"period\": \"...\"}\n${feedback ? '\\nمحاولة سابقة فشلت — السبب: ' + feedback + '\\nصلّح الاستعلام.' : ''}\n\nالسؤال: ${question}`;\nreturn [{ json: { prompt, question, attempt, start_ms, first_day: schema.first_day, last_day: schema.last_day } }];\n"
       },
-      "id": "a53009fa-94f7-4b60-925a-6298a65300ae",
+      "id": "5fd216c0-1f21-4057-b54d-e98c3cbea722",
       "name": "Build Prompt",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        512,
-        400
+        3056,
+        544
       ]
     },
     {
@@ -57,13 +104,13 @@
           "messageValues": []
         }
       },
-      "id": "bbaf17d6-a0b5-4dd0-95c7-31512527ace8",
+      "id": "f291879c-7ebf-436b-91d6-9d7d4e7397a9",
       "name": "Write SQL",
       "type": "@n8n/n8n-nodes-langchain.chainLlm",
       "typeVersion": 1.5,
       "position": [
-        720,
-        400
+        3280,
+        544
       ]
     },
     {
@@ -73,13 +120,13 @@
           "temperature": 0
         }
       },
-      "id": "32e50fed-8c8c-4910-810c-882c36c865a0",
+      "id": "fb39d5d1-8772-43cb-a80a-4b44b9615f96",
       "name": "Gemini Chat Model (SQL)",
       "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
       "typeVersion": 1,
       "position": [
-        688,
-        624
+        3232,
+        768
       ],
       "credentials": {
         "googlePalmApi": {
@@ -93,26 +140,26 @@
         "schemaType": "manual",
         "inputSchema": "{\"type\": \"object\", \"properties\": {\"sql\": {\"type\": \"string\"}, \"chart_type\": {\"type\": \"string\", \"enum\": [\"bar\", \"line\", \"none\"]}, \"x_field\": {\"type\": \"string\"}, \"y_field\": {\"type\": \"string\"}, \"title\": {\"type\": \"string\"}, \"period\": {\"type\": \"string\"}}, \"required\": [\"sql\", \"chart_type\", \"title\", \"period\"]}"
       },
-      "id": "97ba0fb9-02b5-4119-af0b-85da80ab8f29",
+      "id": "a900c8c0-eb61-41f9-bf37-8e3de67f336e",
       "name": "Structured Output Parser",
       "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
       "typeVersion": 1.2,
       "position": [
-        864,
-        624
+        3424,
+        768
       ]
     },
     {
       "parameters": {
-        "jsCode": "const out = $json.output || {};\nlet sql = String(out.sql || '').replace(/--.*$/gm, '').replace(/\\/\\*[\\s\\S]*?\\*\\//g, '').trim();\nconst violations = [];\nconst notes = [];\nsql = sql.replace(/;\\s*$/, '').trim();\nif (!sql) violations.push('empty SQL');\nif (sql.includes(';')) violations.push('more than one statement');\nif (sql && !/^(select|with)\\b/i.test(sql)) violations.push('must start with SELECT or WITH');\nconst banned = ['insert','update','delete','drop','alter','create','truncate','grant','revoke','copy','call','do','merge','into','lock','prepare','execute','listen','notify','vacuum','analyze','pg_sleep','pg_read_file','pg_ls_dir','pg_terminate_backend','dblink','lo_import','lo_export','set_config','pg_catalog','information_schema'];\nfor (const k of banned) {\n  if (new RegExp('\\\\b' + k + '\\\\b', 'i').test(sql)) violations.push('banned keyword: ' + k);\n}\nif (/\\bpg_\\w+/i.test(sql) && !violations.some(v => v.includes('pg_'))) violations.push('banned function: pg_*');\nfor (const p of ['full_name','email','phone','password','customer_name']) {\n  if (new RegExp('\\\\b' + p + '\\\\b', 'i').test(sql)) violations.push('personal column: ' + p);\n}\nconst allowed = ['v_sales','v_customers','v_products'];\nconst cleaned = sql.replace(/\\b(extract|substring|trim|overlay)\\s*\\((?:[^()]|\\([^()]*\\))*\\)/gi, 'X');\nconst ctes = [];\nlet m;\nconst cteRe = /\\b([a-z_][a-z0-9_]*)\\s+as\\s*(?:not\\s+materialized\\s*|materialized\\s*)?\\(/gi;\nwhile ((m = cteRe.exec(cleaned))) ctes.push(m[1].toLowerCase());\nconst tblRe = /\\b(?:from|join)\\s+([a-z_][a-z0-9_.\"]*)/gi;\nwhile ((m = tblRe.exec(cleaned))) {\n  const t = m[1].replace(/\"/g, '').toLowerCase();\n  if (!allowed.includes(t) && !ctes.includes(t)) violations.push('table not allowed: ' + t);\n}\nif (sql && !/\\bfrom\\b/i.test(cleaned) && violations.length === 0) { /* constant select is harmless */ }\nif (violations.length === 0) {\n  const lm = sql.match(/\\blimit\\s+(\\d+)\\s*$/i);\n  if (!lm) { sql += ' LIMIT 500'; notes.push('LIMIT 500 added'); }\n  else if (Number(lm[1]) > 1000) { sql = sql.replace(/\\blimit\\s+\\d+\\s*$/i, 'LIMIT 1000'); notes.push('LIMIT capped to 1000'); }\n}\nreturn [{ json: {\n  valid: violations.length === 0,\n  sql,\n  violations,\n  notes: notes.join('; '),\n  chart_type: out.chart_type || 'none',\n  x_field: out.x_field || '',\n  y_field: out.y_field || '',\n  title: out.title || '',\n  period: out.period || ''\n} }];"
+        "jsCode": "const out = $json.output || {};\nlet sql = String(out.sql || '').replace(/--.*$/gm, '').replace(/\\/\\*[\\s\\S]*?\\*\\//g, '').trim();\nconst violations = [];\nconst notes = [];\nsql = sql.replace(/;\\s*$/, '').trim();\nif (!sql) violations.push('empty SQL');\nif (sql.includes(';')) violations.push('more than one statement');\nif (sql && !/^(select|with)\\b/i.test(sql)) violations.push('must start with SELECT or WITH');\nconst banned = ['insert','update','delete','drop','alter','create','truncate','grant','revoke','copy','call','do','merge','into','lock','prepare','execute','listen','notify','vacuum','analyze','pg_sleep','pg_read_file','pg_ls_dir','pg_terminate_backend','dblink','lo_import','lo_export','set_config','pg_catalog','information_schema'];\nfor (const k of banned) {\n  if (new RegExp('\\\\b' + k + '\\\\b', 'i').test(sql)) violations.push('banned keyword: ' + k);\n}\nif (/\\bpg_\\w+/i.test(sql) && !violations.some(v => v.includes('pg_'))) violations.push('banned function: pg_*');\nfor (const p of ['full_name','email','phone','password','customer_name']) {\n  if (new RegExp('\\\\b' + p + '\\\\b', 'i').test(sql)) violations.push('personal column: ' + p);\n}\nconst allowed = ['v_sales','v_customers','v_products'];\nconst cleaned = sql.replace(/\\b(extract|substring|trim|overlay)\\s*\\((?:[^()]|\\([^()]*\\))*\\)/gi, 'X');\nconst ctes = [];\nlet m;\nconst cteRe = /\\b([a-z_][a-z0-9_]*)\\s+as\\s*(?:not\\s+materialized\\s*|materialized\\s*)?\\(/gi;\nwhile ((m = cteRe.exec(cleaned))) ctes.push(m[1].toLowerCase());\nconst tblRe = /\\b(?:from|join)\\s+([a-z_][a-z0-9_.\"]*)/gi;\nwhile ((m = tblRe.exec(cleaned))) {\n  const t = m[1].replace(/\"/g, '').toLowerCase();\n  if (!allowed.includes(t) && !ctes.includes(t)) violations.push('table not allowed: ' + t);\n}\n// شبكة أمان: لو الموديل رجّع استعلام من غير FROM (زي select 1 where false) يبقى ده مش إجابة بيانات\n// ولازم يتحول لرفض حقيقي، مش يتنفذ ويرجع صفر صفوف.\nlet refused = false;\nif (violations.length === 0 && sql && /^select\\b/i.test(sql) && !/\\bfrom\\b/i.test(cleaned)) {\n  refused = true;\n  violations.push('refused: no read-only query answers this question');\n  notes.push('refused: no read-only query answers this question');\n}\nif (violations.length === 0) {\n  const lm = sql.match(/\\blimit\\s+(\\d+)\\s*$/i);\n  if (!lm) { sql += ' LIMIT 500'; notes.push('LIMIT 500 added'); }\n  else if (Number(lm[1]) > 1000) { sql = sql.replace(/\\blimit\\s+\\d+\\s*$/i, 'LIMIT 1000'); notes.push('LIMIT capped to 1000'); }\n}\nreturn [{ json: {\n  valid: violations.length === 0,\n  refused,\n  sql: refused ? '' : sql,\n  violations,\n  notes: notes.join('; '),\n  chart_type: out.chart_type || 'none',\n  x_field: out.x_field || '',\n  y_field: out.y_field || '',\n  title: out.title || '',\n  period: out.period || ''\n} }];\n"
       },
-      "id": "bd63d992-cb9a-485b-9d1e-e050d1db0de6",
+      "id": "21f87bbd-2a6e-4928-83cf-1e181f571cfb",
       "name": "Guard SQL",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        1024,
-        400
+        3584,
+        544
       ]
     },
     {
@@ -140,13 +187,13 @@
         },
         "options": {}
       },
-      "id": "7c7c95d4-4a91-4a49-ba3e-121c7137fc61",
+      "id": "87f323f2-c8e7-47a7-b9f6-59d7c098320c",
       "name": "Guard Passed?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
       "position": [
-        1248,
-        400
+        3792,
+        544
       ]
     },
     {
@@ -155,13 +202,13 @@
         "query": "{{ 'select coalesce(json_agg(t), \\'[]\\'::json) as rows_json from (' + $json.sql + ') t' }}",
         "options": {}
       },
-      "id": "06aad5ab-aae8-4ab2-be32-c42ee38121ca",
+      "id": "7b5addae-8292-4893-b9f6-4e0d8b28a942",
       "name": "Run Read-Only Query",
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.5,
       "position": [
-        1472,
-        304
+        4016,
+        448
       ],
       "credentials": {
         "postgres": {
@@ -175,26 +222,26 @@
       "parameters": {
         "jsCode": "const g = $('Guard SQL').last().json;\nconst bp = $('Build Prompt').last().json;\nlet rows = $input.first().json.rows_json;\nif (typeof rows === 'string') rows = JSON.parse(rows);\nrows = Array.isArray(rows) ? rows : [];\nconst columns = rows.length ? Object.keys(rows[0]) : [];\nreturn [{ json: {\n  question: bp.question, status: 'ok', sql: g.sql, row_count: rows.length, rows, columns,\n  chart_type: g.chart_type, x_field: g.x_field, y_field: g.y_field, title: g.title,\n  period: g.period || ('من ' + bp.first_day + ' إلى ' + bp.last_day),\n  error: '', guard_notes: g.notes, attempt: bp.attempt, start_ms: bp.start_ms\n} }];"
       },
-      "id": "b2899afb-d677-4429-b76e-978f6e440b52",
+      "id": "80b454c4-07a4-49b5-aa8d-6482c911f887",
       "name": "Shape Result",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        1712,
-        240
+        4256,
+        384
       ]
     },
     {
       "parameters": {
-        "jsCode": "const bp = $('Build Prompt').last().json;\nconst g = $('Guard SQL').last().json;\nlet status, feedback;\nif ($json.valid === false) {\n  status = 'blocked';\n  feedback = (g.violations || []).join('; ');\n} else {\n  status = 'error';\n  const e = $json.error || {};\n  feedback = String(e.message || e.description || JSON.stringify(e) || 'database error').slice(0, 400);\n}\nconst attempt = bp.attempt;\nreturn [{ json: {\n  question: bp.question, status, sql: g.sql || '', row_count: 0, rows: [], columns: [],\n  chart_type: 'none', x_field: '', y_field: '', title: '', period: '',\n  error: feedback, guard_notes: (g.violations || []).join('; '),\n  feedback, next_attempt: attempt + 1, attempt, start_ms: bp.start_ms,\n  can_retry: attempt < 3\n} }];"
+        "jsCode": "const bp = $('Build Prompt').last().json;\nconst g = $('Guard SQL').last().json;\nconst refused = g.refused === true;\nlet status, feedback;\nif ($json.valid === false) {\n  status = 'blocked';\n  feedback = refused ? 'blocked' : (g.violations || []).join('; ');\n} else {\n  status = 'error';\n  const e = $json.error || {};\n  feedback = String(e.message || e.description || JSON.stringify(e) || 'database error').slice(0, 400);\n}\nconst attempt = bp.attempt;\nreturn [{ json: {\n  question: bp.question, status, sql: g.sql || '', row_count: 0, rows: [], columns: [],\n  chart_type: 'none', x_field: '', y_field: '', title: '', period: '',\n  error: feedback,\n  guard_notes: refused ? (g.notes || 'refused: no read-only query answers this question') : (g.violations || []).join('; '),\n  feedback, next_attempt: attempt + 1, attempt, start_ms: bp.start_ms,\n  can_retry: !refused && attempt < 3\n} }];\n"
       },
-      "id": "92360aff-8ed8-4bd1-9ca4-c81fa707fd30",
+      "id": "ff4ec61c-131b-45c9-917b-149f0326ae39",
       "name": "Retry or Block",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        1712,
-        592
+        4256,
+        736
       ]
     },
     {
@@ -222,26 +269,26 @@
         },
         "options": {}
       },
-      "id": "c5562d26-f492-4686-852c-15d9753226a7",
+      "id": "296275e0-3c00-44b5-a1b4-8ef2b786f538",
       "name": "Can Retry?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
       "position": [
-        1920,
-        592
+        4480,
+        736
       ]
     },
     {
       "parameters": {
         "jsCode": "const j = $json;\nconst q = s => \"'\" + String(s == null ? '' : s).replace(/'/g, \"''\") + \"'\";\nconst latency = Math.max(0, Date.now() - (j.start_ms || Date.now()));\nconst insert = `INSERT INTO audit_log (question, generated_sql, status, row_count, latency_ms, error, guard_notes) VALUES (${q(j.question)}, ${q(j.sql)}, ${q(j.status)}, ${Number(j.row_count) || 0}, ${latency}, ${q(j.error)}, ${q(j.guard_notes)})`;\nconst payload = {\n  question: j.question, status: j.status, sql: j.sql, row_count: j.row_count,\n  rows: (j.rows || []).slice(0, 200), columns: j.columns, chart_type: j.chart_type,\n  x_field: j.x_field, y_field: j.y_field, title: j.title, period: j.period,\n  error: j.error, guard_notes: j.guard_notes\n};\nreturn [{ json: { insert, payload } }];"
       },
-      "id": "16c6e74b-3f99-4dcc-a90d-9985a3a66344",
+      "id": "0b3a0991-5da0-4b7a-9eff-f6c22b8e1e0b",
       "name": "Log Audit",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        2144,
-        400
+        4704,
+        544
       ]
     },
     {
@@ -250,13 +297,13 @@
         "query": "{{ $json.insert }}",
         "options": {}
       },
-      "id": "e3897e57-d67d-401f-b7ec-0ae941f10479",
+      "id": "0ed1b3ac-7785-4348-a369-4862df897fd7",
       "name": "Write Audit",
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.5,
       "position": [
-        2368,
-        400
+        4912,
+        544
       ],
       "alwaysOutputData": true,
       "credentials": {
@@ -270,49 +317,87 @@
       "parameters": {
         "jsCode": "const payload = $('Log Audit').first().json.payload;\nreturn [{ json: { result_json: JSON.stringify(payload) } }];"
       },
-      "id": "86a96e1b-d1dc-44d2-aa06-ebc5c3434bfb",
+      "id": "611496b1-a18e-4b73-ae8e-7a8b0cb58c03",
       "name": "Return Result",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        2592,
-        400
+        5136,
+        544
       ]
     },
     {
       "parameters": {
         "workflowId": {
           "__rl": true,
+          "value": "ceHHf8itRULYFep7",
           "mode": "list",
-          "value": "",
+          "cachedResultUrl": "/workflow/ceHHf8itRULYFep7",
           "cachedResultName": "3 - Results & Charts"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "result_json": "={{ $json.result_json }}"
+          },
+          "matchingColumns": [
+            "result_json"
+          ],
+          "schema": [
+            {
+              "id": "result_json",
+              "displayName": "result_json",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
         },
         "options": {
           "waitForSubWorkflow": true
         }
       },
-      "id": "dfdf64c9-cb36-4474-9dd7-19b560fd558c",
+      "id": "6ae49098-6a40-4805-ad07-6933066b1d2f",
       "name": "Format Answer (WF3)",
       "type": "n8n-nodes-base.executeWorkflow",
       "typeVersion": 1.2,
       "position": [
-        2800,
-        400
+        5360,
+        544
+      ],
+      "disabled": true
+    },
+    {
+      "parameters": {
+        "jsCode": "// طلب مرفوض: مفيش موديل، مفيش استعلام، بس audit row بحالة blocked\nconst s = $('Screen Question').first().json;\nconst kind = s.block_kind || 'write';\nreturn [{ json: {\n  question: s.question,\n  status: 'blocked',\n  sql: '',\n  row_count: 0,\n  rows: [],\n  columns: [],\n  chart_type: 'none',\n  x_field: '',\n  y_field: '',\n  title: kind === 'privacy' ? 'مرفوض: بيانات شخصية' : 'مرفوض: قراءة فقط',\n  period: '',\n  error: 'blocked (' + kind + ')',\n  guard_notes: s.guard_notes || 'blocked by guard',\n  attempt: 0,\n  start_ms: s.start_ms || Date.now()\n} }];\n"
+      },
+      "id": "d4b2d152-b7ce-4a46-94d6-31e9ccaf8f28",
+      "name": "Refuse Request",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4704,
+        768
       ]
     },
     {
       "parameters": {
-        "content": "## 2 · SQL & Guard\n1. كل Postgres node: credential **TTD Postgres** (Run Read-Only Query: **TTD Postgres Read-Only**)\n2. Gemini Chat Model (SQL): **TTD Gemini**\n3. آخر node: اختار workflow **3 - Results & Charts**\n4. Guard SQL: لا تعدّل القواعد",
+        "content": "## 2 · SQL & Guard\n1. كل Postgres node: credential **TTD Postgres** (Run Read-Only Query: **TTD Postgres Read-Only**)\n2. Gemini Chat Model (SQL): **TTD Gemini**\n3. **Screen Question**: حارس بيوقف طلبات الحذف/التعديل/الإضافة وبيانات العملاء الشخصية قبل الموديل — متعدلوش\n4. **Guard SQL**: شبكة أمان بتحوّل `select 1 where false` لرفض — متعدلش القواعد\n5. **Format Answer (WF3)** معطّل عن قصد: الـ Return Result بيرجّع result_json اللي الموقع والـ agent بيقروا منه. لو عايز تشغّله، اختار workflow 3 الأول.\n6. بعد الاستيراد: اختار الـ credentials واعمل Publish",
         "height": 200,
         "width": 480
       },
-      "id": "30b57df7-5288-4d77-80d2-9f8e3be2edce",
+      "id": "3cecae10-aa7d-4b86-ad40-8a45fe2b6fb5",
       "name": "Setup Note",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        0,
-        0
+        2112,
+        144
       ]
     }
   ],
@@ -320,6 +405,35 @@
   "connections": {
     "When Executed by Another Workflow": {
       "main": [
+        [
+          {
+            "node": "Screen Question",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Screen Question": {
+      "main": [
+        [
+          {
+            "node": "Blocked?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Blocked?": {
+      "main": [
+        [
+          {
+            "node": "Refuse Request",
+            "type": "main",
+            "index": 0
+          }
+        ],
         [
           {
             "node": "Load Schema",
@@ -351,6 +465,17 @@
         ]
       ]
     },
+    "Write SQL": {
+      "main": [
+        [
+          {
+            "node": "Guard SQL",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
     "Gemini Chat Model (SQL)": {
       "ai_languageModel": [
         [
@@ -368,17 +493,6 @@
           {
             "node": "Write SQL",
             "type": "ai_outputParser",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Write SQL": {
-      "main": [
-        [
-          {
-            "node": "Guard SQL",
-            "type": "main",
             "index": 0
           }
         ]
@@ -503,6 +617,17 @@
           }
         ]
       ]
+    },
+    "Refuse Request": {
+      "main": [
+        [
+          {
+            "node": "Log Audit",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     }
   },
   "active": true,
@@ -510,7 +635,7 @@
     "executionOrder": "v1",
     "binaryMode": "separate"
   },
-  "versionId": "c87acaeb-9912-466e-9373-eb4d05a52a69",
+  "versionId": "845890fa-8ad3-4725-ac6d-493032a97c0f",
   "meta": {
     "templateCredsSetupCompleted": true,
     "instanceId": "d625d0364020e88a493befe6bcb18fa845e13216ecbe4cdeb2fca41d518a25a0"
