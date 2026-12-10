@@ -32,7 +32,7 @@ The agent writes one SQL query, a guard checks it, the query runs read-only, and
 
 ## What you get
 
-- **Four n8n workflows** (about 40 nodes) on Postgres / Supabase, plus a fifth that exposes a small web API.
+- **Five n8n workflows** (59 nodes) on Postgres / Supabase, the fifth exposing a small web API.
 - **A website** (this repo, GitHub Pages) with a chat box and a live dashboard, in Arabic and English, dark and light.
 
 ## Screenshots
@@ -88,6 +88,14 @@ If the database returns an error or the guard rejects the SQL, the error goes ba
 - Website with a composed answer, ranked bars, a copyable SQL block, and a dashboard with KPIs, a monthly trend, channels, categories, cities, products and segments
 - Runs on free tiers: Gemini API free tier and Supabase free tier
 
+## Future work
+
+Planned, not in this version:
+
+- Connect the site to the live API instead of the demo snapshot.
+- Separate views per manager, by role or region.
+- Generate a full report on request, not just a single answer.
+
 ## Repository layout
 
 ```
@@ -123,6 +131,18 @@ Detailed steps in Arabic: [docs/SETUP-AR.txt](docs/SETUP-AR.txt).
 | `POST` | `/webhook/ttd-ask` | Body `{"question": "..."}`. Returns `status`, `sql`, `row_count`, `rows`, `columns`, `chart_type`, `x_field`, `y_field`, `title`, `period`, `error`, `guard_notes` |
 
 CORS is open (`*`), so the static site can call it from any origin. The site composes the answer sentence itself from the returned rows.
+
+## Build phases
+
+| Phase | What it produced |
+|-------|------------------|
+| 1. Setup and credentials | n8n, Supabase, the Gemini key and the Telegram bot |
+| 2. Database | Four SQL scripts: tables, three views, seed data, the read-only `analyst_ro` user |
+| 3. Workflows 1 to 4 | The five JSON files imported, the models swapped, the links wired |
+| 4. Guard and security | Seven checks, one `SELECT` only, and a read-only database user |
+| 5. Web API and site | Workflow 5 webhooks, the chat box and the dashboard |
+| 6. Testing | 15 tests, run in order, with screenshots |
+| 7. Publish | Workflows 1, 4 and 5 active, site live on GitHub Pages |
 
 ## Sample data
 
@@ -168,3 +188,4 @@ MIT, see [LICENSE](LICENSE).
 - **كل يوم اثنين** بيتبعت ملخص KPI على Telegram.
 - **الموقع:** [safiamohmed.github.io/talk-to-your-data](https://safiamohmed.github.io/talk-to-your-data/) بالعربي والإنجليزي.
 - **خطوات التشغيل بالتفصيل:** [docs/SETUP-AR.txt](docs/SETUP-AR.txt)
+- **مراحل الشغل:** إعداد وكريدنشيالز ← الداتابيز ← الووركفلو 1-4 ← الحارس والأمان ← الموقع والـ Web API ← الاختبارات ← النشر.
