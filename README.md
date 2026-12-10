@@ -132,7 +132,9 @@ Detailed steps in Arabic: [docs/SETUP-AR.txt](docs/SETUP-AR.txt).
 
 CORS is open (`*`), so the static site can call it from any origin. The site composes the answer sentence itself from the returned rows.
 
-## Build phases
+## Timeline
+
+1. Setup and credentials → 2. Database → 3. Workflows 1 to 4 → 4. Guard and security → 5. Web API and site → 6. Testing → 7. Publish
 
 | Phase | What it produced |
 |-------|------------------|
